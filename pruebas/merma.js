@@ -289,60 +289,19 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   verificar(medida.n === 2 && medida.w === 384 && medida.h === 288 && medida.desborde === 0 && /ORIGEN: CD VENEZUELA DESTINO: COMAS/.test(medida.txt) && /TM-00001/.test(medida.txt) && /TOTAL BULTOS: NRO BULTO 1\/2 CM-00001/.test(medida.txt) &&
     paginasEtq.n === 2 && paginasEtq.w === 288 && paginasEtq.h === 216 && botonImp,
     `Imprimir directo: ${medida.n} etiquetas de 4 × 3 in (${medida.w}×${medida.h} px), ${paginasEtq.n} páginas de impresión de ${paginasEtq.w}×${paginasEtq.h} pt, todo el texto dentro de la etiqueta`);
-  // Detalle sin «Ajustes de la etiqueta»; sin guía: aviso rojo animado (y en la lista, «⚠ Sin guía» en los cerrados).
+  // Merma no usa guía de remisión: ni el detalle ni la lista la piden.
   await page.evaluate(()=>{ switchTab('merma'); setMmSubtab('lista'); });
   await page.waitForSelector('#mm-lista [data-mm-abrir="TM-00001"]', { timeout: 10000 });
   await page.click('#mm-lista [data-mm-abrir="TM-00001"]');
-  await page.waitForSelector('#mm-detalle .mm-sin-guia', { timeout: 10000 });
-  const sinGuia = await page.evaluate(()=>{ const a = document.querySelector('#mm-detalle .mm-sin-guia'), cs = getComputedStyle(a);
-    return { txt: a.innerText.replace(/\s+/g, ' '), anim: cs.animationName, caja: document.querySelector('#mm-detalle .mm-guia').classList.contains('falta'), ajustes: !!document.querySelector('.mm-etq-aj') || /Ajustes de la etiqueta/.test($('mm-detalle').innerText),
-      chip: !!document.querySelector('#mm-lista [data-mm-abrir="TM-00001"] .mm-sin-guia-chip') }; });
-  await (await page.$('#mm-detalle')).screenshot({ path: path.join(__dirname, 'salida', 'merma_sin_guia.png') });
-  await page.evaluate(()=> mmCerrarDetalle());
-  verificar(/SIN GUÍA DE REMISIÓN/.test(sinGuia.txt) && sinGuia.anim === 'mmGuiaLate' && sinGuia.caja && !sinGuia.ajustes && sinGuia.chip,
-    `Sin guía: aviso "${sinGuia.txt}" animado (${sinGuia.anim}) y «⚠ Sin guía» en la lista; ya no aparece «Ajustes de la etiqueta»`);
-  // Guía de remisión: un PDF pesado (más de 700 KB) se reduce antes de subir y queda en el traslado.
-  const guiaPdf = path.join(__dirname, 'salida', 'guia_prueba.pdf');
-  const b64g = await page.evaluate(()=>{ const cv = document.createElement('canvas'); cv.width = cv.height = 1400; const ctx = cv.getContext('2d'), im = ctx.createImageData(1400, 1400);
-    for(let i = 0; i < im.data.length; i += 4){ const v = Math.random() * 255; im.data[i] = v; im.data[i + 1] = 255 - v; im.data[i + 2] = (v * 7) % 255; im.data[i + 3] = 255; } ctx.putImageData(im, 0, 0);
-    const d = new jspdf.jsPDF({ unit:'pt', format:'a4' }); d.text('GUIA DE REMISION T001-123', 40, 40); d.addImage(cv.toDataURL('image/png'), 'PNG', 40, 60, 500, 500); return d.output('datauristring').split(',')[1]; });
-  fs.writeFileSync(guiaPdf, Buffer.from(b64g, 'base64'));
-  const pesoGuia = fs.statSync(guiaPdf).size;
-  await page.evaluate(()=>{ setMmSubtab('lista'); });
-  await page.waitForSelector('#mm-lista [data-mm-abrir="TM-00001"]', { timeout: 10000 });
-  await page.click('#mm-lista [data-mm-abrir="TM-00001"]');
-  await page.waitForSelector('[data-mm-guia-adjuntar]', { timeout: 10000 });
-  // Un traslado antiguo con una sola guía (guia_pdf) se sigue viendo; al adjuntar se pasan todas a la lista.
-  await page.evaluate(async ()=>{ const ref = storage.ref().child('merma_guias/TM-00001/1_antigua.pdf'); await ref.put(new Blob(['%PDF-1.4 antigua'], { type:'application/pdf' }));
-    await mermaTrasladosRef.doc('TM-00001').update({ guia_pdf: { url: await ref.getDownloadURL(), path: ref.fullPath, nombre:'antigua.pdf', tam: 16, subido_por:'Administrador', subido_en: new Date().toISOString() } });
-    const t = mmLista.find(x=> x.id === 'TM-00001'); t.guia_pdf = (await mermaTrasladosRef.doc('TM-00001').get()).data().guia_pdf; mmAbrir('TM-00001'); });
-  const antigua = await page.evaluate(()=> document.querySelector('#mm-detalle .mm-guia').innerText.replace(/\s+/g, ' '));
-  // Dos guías a la vez (selección múltiple).
-  const guiaPdf2 = path.join(__dirname, 'salida', 'guia_prueba_2.pdf'); fs.copyFileSync(guiaPdf, guiaPdf2);
-  await page.setInputFiles('#mm-guia-file', [guiaPdf, guiaPdf2]);
-  await esperar(page, async ()=> ((await mermaTrasladosRef.doc('TM-00001').get()).data().guias_pdf || []).length === 3, null, 90000);
-  await page.waitForFunction(()=> document.querySelectorAll('#mm-detalle .mm-guia-link').length === 3, null, { timeout: 10000 });
-  const docG = await page.evaluate(async ()=> (await mermaTrasladosRef.doc('TM-00001').get()).data());
-  const g = docG.guias_pdf.find(x=> x.nombre === 'guia_prueba.pdf');
-  verificar(/antigua\.pdf/.test(antigua) && !docG.guia_pdf && docG.guias_pdf.map(x=> x.nombre).join() === 'antigua.pdf,guia_prueba.pdf,guia_prueba_2.pdf',
-    `Varias guías: la antigua (${/antigua\.pdf/.test(antigua) ? 'se ve' : 'no se ve'}) + 2 a la vez → ${docG.guias_pdf.map(x=> x.nombre).join(', ')}`);
-  const enStorage = await page.evaluate(p=> storage.ref().child(p).getMetadata().then(m=> m.size, ()=> 0), g.path);
-  const detGuia = await page.evaluate(()=> document.querySelector('#mm-detalle .mm-guia').innerText.replace(/\s+/g, ' '));
-  const conIcono = await page.evaluate(()=> /📄×3/.test(document.querySelector('#mm-lista [data-mm-abrir="TM-00001"]').innerText) && !document.querySelector('#mm-detalle .mm-sin-guia') && !document.querySelector('#mm-lista [data-mm-abrir="TM-00001"] .mm-sin-guia-chip'));
-  await page.screenshot({ path: path.join(__dirname, 'salida', 'merma_guia.png'), fullPage: true });
-  verificar(pesoGuia > 700 * 1024 && g.tam < g.tam_original && g.tam_original === pesoGuia && /^merma_guias\/TM-00001\//.test(g.path) && enStorage === g.tam && /guia_prueba\.pdf/.test(detGuia) && /reducido de/.test(detGuia) && conIcono,
-    `Guía de remisión: ${Math.round(pesoGuia / 1024)} KB → ${Math.round(g.tam / 1024)} KB, guardada en ${g.path}; el detalle la muestra ("${detGuia.slice(0, 90)}…") y la lista con 📄`);
-  // Almacenamiento: las fotos de las cajas y la guía NO son "huérfanas".
+  await page.waitForFunction(()=> !$('mm-det-modal').hidden, null, { timeout: 10000 });
+  const sinGuia = await page.evaluate(()=> ({ det: !!document.querySelector('#mm-detalle .mm-guia, #mm-detalle [data-mm-guia-adjuntar]') || /gu[ií]a/i.test($('mm-detalle').innerText),
+    lista: /gu[ií]a/i.test(document.querySelector('#mm-lista [data-mm-abrir="TM-00001"]').innerText), ajustes: !!document.querySelector('.mm-etq-aj') || /Ajustes de la etiqueta/.test($('mm-detalle').innerText) }));
+  await (await page.$('#mm-detalle')).screenshot({ path: path.join(__dirname, 'salida', 'merma_detalle.png') });
+  verificar(!sinGuia.det && !sinGuia.lista && !sinGuia.ajustes, 'Merma no pide guía de remisión: ni en el detalle ni en la lista (y sin «Ajustes de la etiqueta»)');
+  // Almacenamiento: las fotos de las cajas NO son "huérfanas".
   await page.evaluate(()=> mmCerrarDetalle());
   const huerf = await page.evaluate(async ()=>{ ALM_MARGEN_HUERFANO_MS = 0; switchTab('almacenamiento'); await almAnalizarArchivos(); await almAnalizarBase(); return (almHuerfanos() || []).map(f=> f.path).filter(p=> /^merma/.test(p)); });
-  verificar(huerf.length === 0, `Almacenamiento reconoce las fotos de Merma y la guía (huérfanos de Merma: ${huerf.length})`);
-  // Quitar la guía: se borra el PDF.
-  await page.evaluate(()=>{ switchTab('merma'); setMmSubtab('lista'); mmAbrir('TM-00001'); });
-  await page.click(`[data-mm-guia-quitar="${g.path}"]`);
-  await esperar(page, async ()=> ((await mermaTrasladosRef.doc('TM-00001').get()).data().guias_pdf || []).length === 2, null, 10000);
-  const borrada = await esperar(page, p=> storage.ref().child(p).getMetadata().then(()=> false, ()=> true), g.path, 10000).then(()=> true, ()=> false);
-  const quedan = await page.evaluate(async ()=> (await mermaTrasladosRef.doc('TM-00001').get()).data().guias_pdf.map(x=> x.nombre).join());
-  verificar(borrada && quedan === 'antigua.pdf,guia_prueba_2.pdf', `Quitar una guía borra solo ese PDF; quedan: ${quedan}`);
+  verificar(huerf.length === 0, `Almacenamiento reconoce las fotos de Merma (huérfanos de Merma: ${huerf.length})`);
   // Datos del módulo de Merma anterior: Almacenamiento avisa y los borra (con los PDFs firmados de merma_formatos/).
   await page.evaluate(async ()=>{
     await mermaGuiasRef.doc('MER-0001').set({ correlativo:'MER-0001', sede:'SEDE' }); await mermaGuiaItemsRef.add({ correlativo_guia:'MER-0001', codigo:'P1', cantidad:1 });
