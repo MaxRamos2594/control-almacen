@@ -243,7 +243,7 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   fs.writeFileSync(path.join(__dirname, 'salida', 'merma_reporte_p1.png'), Buffer.from(pdfR.pngs[0], 'base64'));
   fs.writeFileSync(path.join(__dirname, 'salida', 'merma_reporte_anexo.png'), Buffer.from(pdfR.pngs[1], 'base64'));
   const rp1 = pdfR.txt[0], todo = pdfR.txt.join(' ');
-  verificar(/^merma_\d{4}-\d{2}-\d{2}_NAVIDAD_2026\.pdf$/.test(pdfR.nombre) && /REPORTE DE MERMA/.test(rp1) && /NAVIDAD 2026/.test(rp1) && /COMAS/.test(rp1) && /TM-00001/.test(rp1) && /Resumen por motivo/.test(rp1) &&
+  verificar(/^merma_\d{4}-\d{2}-\d{2}_NAVIDAD_2026\.pdf$/.test(pdfR.nombre) && /REPORTE DE MERMA/.test(rp1) && /CIERRE DE CAMPAÑA/.test(rp1) && !/sustento|CD VENEZUELA|Tienda\(s\)/.test(rp1) && /Origen\s+COMAS/.test(rp1) && /NAVIDAD 2026/.test(rp1) && /COMAS/.test(rp1) && /TM-00001/.test(rp1) && /Resumen por motivo/.test(rp1) &&
     /DAÑADO/.test(rp1) && /ROTO/.test(rp1) && /PELOTA ROJA/.test(rp1) && /CAJA AZUL/.test(rp1) && /S\/ 5[.,]00/.test(rp1) && /Valorizado/.test(rp1),
     `PDF ${pdfR.nombre}: encabezado, campaña, resumen por motivo, detalle con código, descripción, motivo y costo (P100: 5 × S/ 1 = S/ 5.00)`);
   verificar(/Firmas/.test(todo) && /EJECUTADO POR/.test(todo) && /REVISADO Y APROBADO/.test(todo) && /JEFE DE ALMACÉN/.test(todo) && /Administrador|ADMINISTRADOR/.test(todo) && /ANEXO FOTOGRÁFICO/.test(todo) && /Pág\. 1 de \d/.test(rp1) && pdfR.modal,
