@@ -4365,8 +4365,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v294';
-const APP_UPDATED = '01/12/2026 16:00';
+const APP_VERSION = 'v295';
+const APP_UPDATED = '01/12/2026 18:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -21082,7 +21082,7 @@ function mmFiltrados(){
 function renderMmLista(){
   const L = mmFiltrados();
   $('mm-lista-res').textContent = `${L.length} traslado(s) · ${L.reduce((s, t)=> s + t.cajasLista.length, 0)} caja(s) / bulto(s) · ${mmAgruparItems(L.flatMap(t=> t.cajasLista)).length} ítem(s) · ${anFmt(L.reduce((s, t)=> s + t._und, 0))} und`;
-  $('mm-lista').innerHTML = L.length ? L.slice(0, 300).map(t=> `<div class="mm-fila-c"><button type="button" class="mm-fila" data-mm-abrir="${esc(t.id)}"><span><span class="t">${esc(t.id)}</span> <span class="mm-est ${esc(t.estado)}">${t.estado === 'CERRADO' ? '🔒 CERRADO' : '📦 ABIERTO'}</span>${mmGuias(t).length ? ` <span title="Guías de remisión adjuntas">📄${mmGuias(t).length > 1 ? '×' + mmGuias(t).length : ''}</span>` : (t.estado === 'CERRADO' ? ' <span class="mm-sin-guia-chip" title="Este traslado no tiene guía de remisión">⚠ Sin guía</span>' : '')}<br>` +
+  $('mm-lista').innerHTML = L.length ? L.slice(0, 300).map(t=> `<div class="mm-fila-c"><button type="button" class="mm-fila" data-mm-abrir="${esc(t.id)}"><span><span class="t">${esc(t.id)}</span> <span class="mm-est ${esc(t.estado)}">${t.estado === 'CERRADO' ? '🔒 CERRADO' : '📦 ABIERTO'}</span><br>` +
       `<span class="hint">🏬 ${esc(t.tienda)} · 📅 ${esc(mmFechaTxt(t.fecha))} · 🎯 ${esc(mmCampanaDe(t))} · 👤 ${esc(t.usuario || '')}</span></span><span style="text-align:right;"><b>${esc(t.cajasLista.length)} bulto(s)</b><br><span class="hint">${esc(mmAgruparItems(t.cajasLista).length)} ítem(s) · ${esc(anFmt(t._und))} und</span></span></button></div>`).join('') +
       (L.length > 300 ? `<p class="hint">Se muestran 300 de ${esc(L.length)}: usa los filtros.</p>` : '')
     : `<div class="hint">${mmLista.length ? 'Ningún traslado cumple los filtros.' : 'Aún no hay traslados de merma.'}</div>`;
@@ -21114,7 +21114,6 @@ function mmAbrir(id){
       `<div><span>Campaña</span><b>🎯 ${esc(mmCampanaDe(t))}${dueno || mmVeTodos() ? ` <button type="button" class="btn btn-ghost btn-sm" data-mm-det-campana="${esc(t.id)}" title="Cambiar la campaña de este traslado">✏</button>` : ''}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
       `<div><span>Bultos (cajas)</span><b class="mm-bultos">${esc(t.cajasLista.length)}</b></div><div><span>Unidades</span><b>${esc(anFmt(t._und))}</b></div>` +
       (t.cerrado_en ? `<div><span>Cerrado</span><b>${esc(t.cerrado_por || '')} · ${esc(rfFechaTxt(t.cerrado_en))}</b></div>` : '') + `</div>` +
-    mmGuiaHtml(t, dueno) +
     (t.cajasLista.length ? t.cajasLista.map(c=> `<div class="mm-det-caja"><b>📦 ${esc(c.id)}</b> <span class="mm-est ${c.estado === 'ABIERTA' ? 'ABIERTO' : ''}">${c.estado === 'ABIERTA' ? '✏ ABIERTA' : '🔒 CERRADA'}</span> <span class="hint">· ${esc((c.items || []).length)} producto(s) · ${esc(anFmt(c.unidades || 0))} und</span>` +
       `<table><thead><tr><th>SKU</th><th>Descripción</th><th>Motivo</th><th class="num">Cantidad</th><th>Fotos</th></tr></thead><tbody>` +
       ((c.items || []).map(it=> `<tr><td><b>${esc(it.sku)}</b></td><td>${esc(it.descripcion || '')}</td><td>${it.motivo ? `<span class="mm-mot-chip">${esc(it.motivo)}</span>` : '<span class="hint">—</span>'}</td><td class="num">${esc(anFmt(it.cantidad))}</td><td><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mm-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="5" class="hint">Caja sin productos.</td></tr>') +
@@ -21316,9 +21315,9 @@ async function mmPdfGerencia(L, conFotos){
     const items = L.reduce((s, t)=> s + porTs.get(t.id).length, 0);   // suma de los ítems de cada traslado
     doc.text(`${L.length} traslado(s)   ·   ${bultos} bulto(s)   ·   ${anFmt(items)} ítem(s)   ·   ${anFmt(und)} unidades`, m, 88);
     const estilo = { styles: { fontSize: 8, cellPadding: 3, halign: 'center', valign: 'middle' }, headStyles: { fillColor: [27, 36, 48], textColor: 255, halign: 'center' }, margin: { left: m, right: m, bottom: 30 } };
-    doc.autoTable(Object.assign({ startY: 98, head: [['Traslado', 'Fecha', 'Tienda (destino)', 'Estado', 'Bultos', 'Und.', 'Ítems', 'Preparado por', 'Guía']],
-      body: L.map(t=> [t.id, mmFechaTxt(t.fecha), t.tienda, t.estado, t.cajasLista.length, anFmt(t._und), porTs.get(t.id).length, t.usuario || '', mmGuias(t).length ? (mmGuias(t).length > 1 ? `SÍ (${mmGuias(t).length})` : 'SÍ') : 'NO']),
-      foot: [['TOTAL', '', '', '', bultos, anFmt(und), anFmt(items), '', '']], footStyles: { fillColor: [234, 241, 251], textColor: 0, fontStyle: 'bold', halign: 'center' } }, estilo));
+    doc.autoTable(Object.assign({ startY: 98, head: [['Traslado', 'Fecha', 'Tienda', 'Campaña', 'Estado', 'Bultos', 'Und.', 'Ítems', 'Preparado por']],
+      body: L.map(t=> [t.id, mmFechaTxt(t.fecha), t.tienda, mmCampanaDe(t), t.estado, t.cajasLista.length, anFmt(t._und), porTs.get(t.id).length, t.usuario || '']),
+      foot: [['TOTAL', '', '', '', '', bultos, anFmt(und), anFmt(items), '']], footStyles: { fillColor: [234, 241, 251], textColor: 0, fontStyle: 'bold', halign: 'center' } }, estilo));
     // Detalle: ítems de cada traslado (con su foto si se pidió).
     const FOTO = 46;
     L.forEach(t=>{
@@ -21524,10 +21523,10 @@ function mmCosto(sku){ const k = rfaCodProducto(sku); return k && productos[k] ?
 function mmExcel(L, nombre){
   if(!L.length){ showToast('No hay traslados para exportar con estos filtros.', 'err'); return; }
   const fecha = f=> rfExcelFecha(f ? f + 'T12:00:00' : '');
-  const resumen = L.map(t=> ({ 'Traslado': t.id, 'Estado': t.estado, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Campaña': mmCampanaDe(t), 'Bultos (cajas)': t.cajasLista.length, 'Unidades': t._und, 'Usuario': t.usuario || '', 'Cerrado por': t.cerrado_por || '', 'Guía de remisión': mmGuias(t).length ? 'SÍ' : 'NO', 'N° guías': mmGuias(t).length, 'Fecha de cierre': rfExcelFecha(t.cerrado_en), 'Hora de cierre': rfExcelHora(t.cerrado_en) }));
+  const resumen = L.map(t=> ({ 'Traslado': t.id, 'Estado': t.estado, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Campaña': mmCampanaDe(t), 'Bultos (cajas)': t.cajasLista.length, 'Unidades': t._und, 'Usuario': t.usuario || '', 'Cerrado por': t.cerrado_por || '', 'Fecha de cierre': rfExcelFecha(t.cerrado_en), 'Hora de cierre': rfExcelHora(t.cerrado_en) }));
   const detalle = L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=> ({ 'Traslado': t.id, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Campaña': mmCampanaDe(t), 'Caja': c.id, 'SKU': it.sku, 'Descripción': it.descripcion || '', 'Motivo': it.motivo || '', 'Cantidad': Number(it.cantidad) || 0, 'Costo unitario': mmCosto(it.sku), 'Costo total': Math.round(mmCosto(it.sku) * (Number(it.cantidad) || 0) * 100) / 100, 'N° fotos': (it.fotos || []).length, 'Usuario': c.usuario || '' }))));
   const wb = XLSX.utils.book_new();
-  const ws1 = XLSX.utils.json_to_sheet(resumen); ws1['!cols'] = [12, 10, 26, 12, 26, 14, 10, 18, 18, 10, 14, 10].map(w=> ({ wch: w })); ws1['!autofilter'] = { ref: ws1['!ref'] }; rfExcelFormatoFechas(ws1, ['Fecha', 'Fecha de cierre']);
+  const ws1 = XLSX.utils.json_to_sheet(resumen); ws1['!cols'] = [12, 10, 26, 12, 26, 14, 10, 18, 18, 14, 10].map(w=> ({ wch: w })); ws1['!autofilter'] = { ref: ws1['!ref'] }; rfExcelFormatoFechas(ws1, ['Fecha', 'Fecha de cierre']);
   const ws2 = XLSX.utils.json_to_sheet(detalle.length ? detalle : [{ 'Traslado': '' }]); ws2['!cols'] = [12, 26, 12, 26, 12, 16, 44, 14, 10, 12, 12, 9, 18].map(w=> ({ wch: w })); ws2['!autofilter'] = { ref: ws2['!ref'] }; rfExcelFormatoFechas(ws2, ['Fecha']);
   XLSX.utils.book_append_sheet(wb, ws1, 'Traslados'); XLSX.utils.book_append_sheet(wb, ws2, 'Detalle por caja');
   XLSX.writeFile(wb, nombre);
