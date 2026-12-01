@@ -130,6 +130,23 @@
   .rf-item-cab{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;} .rf-item-cab b{font-size:12px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.05em;}
   /* Detalle del producto: en PC, SKU · Cantidad · Descripción en una fila; en tablet el SKU va solo
      arriba (ancho completo, con el escáner) y debajo Cantidad + Descripción; en celular, uno debajo del otro. */
+  .mm-motivo{margin:0 0 10px;} .mm-motivo label{display:block; font-size:12px; font-weight:700; color:var(--ink-soft); margin-bottom:4px;}
+  .mm-motivos{display:flex; flex-wrap:wrap; gap:6px; padding:3px; border-radius:8px;} .mm-motivos.rf-falta{outline:2px solid #d9534f; outline-offset:1px;}
+  .mm-mot{border:1px solid var(--line-strong); background:#fff; border-radius:999px; padding:6px 12px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; color:var(--ink);}
+  .mm-mot.sel{background:#7B3FA0; border-color:#5A2C78; color:#fff;}
+  .mm-mot-chip{display:inline-block; font-size:10.5px; font-weight:700; background:#f1e7f7; color:#5A2C78; border-radius:999px; padding:1px 7px;}
+  .us-firma-box{position:relative; max-width:480px; margin:6px 0; border:2px dashed var(--line-strong); border-radius:10px; background:#fff; touch-action:none;}
+  .us-firma-box canvas{display:block; width:100%; height:auto; cursor:crosshair; touch-action:none;}
+  .us-firma-vacia[hidden]{display:none;} .us-firma-vacia{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#B0B7C1; font-size:18px; pointer-events:none;}
+  .mm-btn-conta{background:#5A2C78 !important; border-color:#5A2C78 !important;}
+  .rfj-modal-caja.mm-rep-caja{text-align:left; width:min(520px, 100%);} .mm-rep-caja h3{text-align:center;}
+  .mm-rep-fila{display:flex; align-items:center; gap:8px; font-weight:700; margin:4px 0 10px;} .mm-rep-fila input{flex:1;}
+  .mm-rep-sub{font-size:12px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin:10px 0 4px;}
+  .mm-rep-camps{display:flex; flex-direction:column; gap:4px; max-height:220px; overflow:auto;}
+  .mm-rep-camps label, .mm-rep-op{display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; font-size:13.5px; margin-bottom:4px; cursor:pointer;}
+  .mm-rep-camps label .hint{margin-left:auto;}
+  .mm-rep-aviso{font-size:12.5px; margin:8px 0;} .mm-rep-aviso:empty{display:none;}
+  .mm-rep-acc{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px;}
   .rf-item-grid{display:grid; grid-template-columns:minmax(240px, 1.2fr) 200px minmax(200px, 2fr); gap:10px; margin-bottom:10px;}
   .rf-cant .rf-stepper input{width:100%;}
   @media (max-width:1100px){ .rf-item-grid{grid-template-columns:210px 1fr;} .rf-item-grid .rf-sku-box{grid-column:1 / -1;} }
@@ -3885,8 +3902,10 @@
     <div class="panel rf-inicio" id="mm-inicio">
       <label class="rf-tienda-inicio">🏬 Tienda <select id="mm-tienda"></select></label>
       <label class="rf-tienda-inicio">📅 Fecha <input type="date" id="mm-fecha"></label>
+      <label class="rf-tienda-inicio">🎯 Campaña <input type="text" id="mm-campana" class="upper" list="mm-campanas-dl" autocomplete="off" placeholder="Elige o escribe la campaña"></label>
+      <datalist id="mm-campanas-dl"></datalist>
       <button type="button" class="rf-iniciar" id="btn-mm-iniciar">▶ Iniciar traslado de merma</button>
-      <p class="hint">Se crea el traslado (<b>TM-…</b>) de esa tienda y fecha. Después creas cada caja (<b>CM-…</b>, un número por caja) y le agregas sus productos. Al terminar, cierras el traslado: el conteo de bultos es el número de cajas.</p>
+      <p class="hint">Se crea el traslado (<b>TM-…</b>) de esa tienda, fecha y campaña (una campaña por día). Después creas cada caja (<b>CM-…</b>, un número por caja) y le agregas sus productos. Al terminar, cierras el traslado: el conteo de bultos es el número de cajas.</p>
       <div id="mm-abiertos"></div>
     </div>
     <div id="mm-form" hidden>
@@ -3913,12 +3932,26 @@
         <label>Desde <input type="date" id="mm-desde"></label><label>Hasta <input type="date" id="mm-hasta"></label><button type="button" class="btn btn-ghost btn-sm" id="btn-mm-todas-fechas" title="Quitar el filtro de fechas">📅 Todas las fechas</button>
         <input type="search" id="mm-q" placeholder="Buscar traslado, caja, código o descripción…" autocomplete="off">
       </div>
-      <div class="rfa-acciones"><button type="button" class="btn btn-primary btn-sm" id="btn-mm-excel">⬇ Exportar a Excel</button><button type="button" class="btn btn-primary btn-sm" id="btn-mm-pdf">⬇ PDF para gerencia</button><label class="mm-pdf-fotos" title="Descarga 1 foto por código: el PDF demora más y consume más datos"><input type="checkbox" id="mm-pdf-fotos"> Incluir fotos</label><button type="button" class="btn btn-ghost btn-sm" id="btn-mm-recargar">↻ Actualizar</button></div>
+      <div class="rfa-acciones"><button type="button" class="btn btn-primary btn-sm" id="btn-mm-excel">⬇ Exportar a Excel</button><button type="button" class="btn btn-primary btn-sm" id="btn-mm-pdf">⬇ PDF para gerencia</button><label class="mm-pdf-fotos" title="Descarga 1 foto por código: el PDF demora más y consume más datos"><input type="checkbox" id="mm-pdf-fotos"> Incluir fotos</label><button type="button" class="btn btn-ghost btn-sm" id="btn-mm-recargar">↻ Actualizar</button><button type="button" class="btn btn-primary btn-sm mm-btn-conta" id="btn-mm-reporte">📄 Reporte para contabilidad</button></div>
       <div id="mm-lista-res" class="hint" style="margin:6px 0;"></div>
       <div id="mm-lista"></div>
     </div>
   </div>
   <input type="file" id="mm-guia-file" accept="application/pdf,.pdf" multiple hidden>
+  <div class="rfj-modal" id="mm-rep-modal" hidden>
+    <div class="rfj-modal-caja mm-rep-caja" role="dialog" aria-modal="true" aria-labelledby="mm-rep-tit">
+      <h3 id="mm-rep-tit">📄 Reporte de merma para contabilidad</h3>
+      <label class="mm-rep-fila">📅 Fecha <input type="date" id="mm-rep-fecha"></label>
+      <div class="mm-rep-sub">🎯 Campañas de ese día</div>
+      <div class="mm-rep-camps" id="mm-rep-camps"></div>
+      <div class="mm-rep-sub">Cómo sale</div>
+      <label class="mm-rep-op"><input type="radio" name="mm-rep-modo" value="separado" checked> Un PDF por campaña</label>
+      <label class="mm-rep-op"><input type="radio" name="mm-rep-modo" value="junto"> Todas las campañas marcadas en un solo PDF</label>
+      <label class="mm-rep-op"><input type="checkbox" id="mm-rep-anexo" checked> Anexo con las fotos grandes al final</label>
+      <div class="mm-rep-aviso" id="mm-rep-aviso"></div>
+      <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mm-rep-cancelar">Cancelar</button><button type="button" class="btn btn-ghost" id="btn-mm-rep-excel">⬇ Excel</button><button type="button" class="btn btn-primary" id="btn-mm-rep-pdf">📄 Generar PDF</button></div>
+    </div>
+  </div>
   <div class="rf-det-modal" id="mm-det-modal" hidden>
     <div class="rf-det-caja" role="dialog" aria-modal="true" aria-label="Detalle del traslado de merma">
       <div class="rf-det-barra"><button type="button" id="btn-mm-det-volver">← Volver a la lista</button><button type="button" id="btn-mm-det-cerrar" aria-label="Cerrar">✕</button></div>
@@ -4079,6 +4112,15 @@
           <label class="us-extra"><input type="checkbox" id="us-recepciones-todas"> <span><b>Ver las recepciones de todos los usuarios</b></span></label>
         </div>
       </div>
+      </section>
+      <section class="us-sec"><h4>⑤ Firma y puesto <span class="hint">(salen al pie del reporte de merma)</span></h4>
+        <div class="us-ident">
+          <div class="field"><label>Puesto</label><input type="text" id="us-puesto" class="upper" list="us-puestos-dl" placeholder="EJ. SUPERVISOR, ARMADOR…"><datalist id="us-puestos-dl"><option value="SUPERVISOR"></option><option value="ARMADOR"></option><option value="OPERARIO"></option><option value="ASISTENTE DE ALMACÉN"></option><option value="JEFE DE ALMACÉN"></option></datalist></div>
+          <label class="us-extra" style="align-self:end;"><input type="checkbox" id="us-jefe"> <span><b>Es el Jefe de almacén</b> <span class="hint">(su firma va en todos los reportes de merma; solo puede haber uno)</span></span></label>
+        </div>
+        <span class="hint">Firma: dibújala con el dedo o el mouse, o sube una imagen (foto de la firma en papel blanco).</span>
+        <div class="us-firma-box"><canvas id="us-firma-cv" width="480" height="160"></canvas><span class="us-firma-vacia" id="us-firma-vacia">✍ Firma aquí</span></div>
+        <div class="rfa-acciones"><button type="button" class="btn btn-ghost btn-sm" id="btn-us-firma-borrar">✕ Borrar firma</button><button type="button" class="btn btn-ghost btn-sm" id="btn-us-firma-subir">📁 Subir imagen</button><input type="file" id="us-firma-file" accept="image/*" hidden></div>
       </section>
       <div class="us-resumen" id="us-resumen"></div>
       <button class="btn btn-primary" id="btn-guardar-usuario" style="width:100%;">Guardar permisos</button>
@@ -4323,8 +4365,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v292';
-const APP_UPDATED = '26/11/2026 09:00';
+const APP_VERSION = 'v293';
+const APP_UPDATED = '01/12/2026 10:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -18078,7 +18120,7 @@ const rfVacio = it=> !it.sku.trim() && !String(it.cantidad).trim() && !String(it
 const rfCompleto = it=> it.sku.trim() && String(it.descripcion || '').trim() && Number(it.cantidad) > 0 && it.fotos.length;
 // Un producto solo cuenta con SKU, cantidad mayor a 0 y al menos una foto: lo que falte se marca en rojo.
 const rfFaltan = it=> [!it.sku.trim() && 'sku', !(Number(it.cantidad) > 0) && 'cantidad', !String(it.descripcion || '').trim() && 'descripcion', !it.fotos.length && 'fotos'].filter(Boolean);
-const RF_FALTA_TXT = { sku:'el SKU', cantidad:'la cantidad (mayor a 0)', descripcion:'la descripción', fotos:'al menos una foto' };
+const RF_FALTA_TXT = { sku:'el SKU', cantidad:'la cantidad (mayor a 0)', descripcion:'la descripción', motivo:'el motivo de la merma', fotos:'al menos una foto' };
 function rfAvisarIncompleto(i){
   const it = rfItems[i]; it._faltan = rfFaltan(it); renderRfForm();
   const txt = `Producto ${i + 1}${it.sku ? ' (' + it.sku + ')' : ''}: falta ${it._faltan.map(f=> RF_FALTA_TXT[f]).join(', ')}.${it._faltan.includes('fotos') ? ' No se agrega sin foto.' : ''}`;
@@ -20620,7 +20662,7 @@ const mmVeTodos = ()=> !!(currentPermisos.admin || currentPermisos.merma_todos);
 const mmPuedeEliminar = ()=> !!(currentPermisos.admin || currentPermisos.eliminar);
 const mmHoy = ()=>{ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const mmFechaTxt = f=> f ? String(f).split('-').reverse().join('/') : '';
-const mmNuevoItem = ()=> ({ sku:'', descripcion:'', cantidad:'', fotos:[] });
+const mmNuevoItem = ()=> ({ sku:'', descripcion:'', cantidad:'', motivo:'', fotos:[] });
 const mmCaja = ()=> mmCajas[mmActiva] || null;
 function setMmSubtab(name){
   mmCerrarDetalle();
@@ -20641,6 +20683,20 @@ async function mmCorrelativo(clave, pref){
 // ---- Inicio: tienda + fecha ----
 // Tiendas (participantes) y fecha de hoy: se llenan al entrar y cada vez que llegan o cambian los participantes
 // (así no quedan vacías si se entra directo a Merma o se recarga la página en esta opción).
+// Campaña del traslado (una por día): se elige de las campañas cargadas en la app o se escribe.
+// Se guarda en mayúsculas y sin espacios dobles, para que el reporte no la parta en dos.
+const mmNormCampana = t=> String(t || '').trim().replace(/\s+/g, ' ').toUpperCase();
+const mmCampanaDe = t=> mmNormCampana(t && t.campana) || '(SIN CAMPAÑA)';
+async function mmLlenarCampanas(){
+  try{
+    const cab = await esperarRegistrosCampana();
+    const L = [...new Set([...cab.filter(c=> c.estado !== 'ANULADO').map(c=> mmNormCampana(c.campana || c.nombre)), ...mmLista.map(t=> mmNormCampana(t.campana))].filter(Boolean))];
+    $('mm-campanas-dl').innerHTML = L.slice(0, 300).map(x=> `<option value="${esc(x)}"></option>`).join('');
+  }catch(e){ console.warn('Campañas para merma:', e); }
+  if(!$('mm-campana').value){ try{ const v = localStorage.getItem('mm:campana'); if(v && localStorage.getItem('mm:campana-dia') === mmHoy()) $('mm-campana').value = v; }catch(e){} }
+}
+// Motivo de la merma de cada producto (sale en el reporte para contabilidad).
+const MM_MOTIVOS = ['DAÑADO', 'ROTO', 'VENCIDO', 'FALTANTE', 'MAL ESTADO', 'OTRO'];
 function mmLlenarTiendas(){
   const sel = $('mm-tienda'), v = sel.value || (()=>{ try{ return localStorage.getItem('mm:tienda') || ''; }catch(e){ return ''; } })();
   const L = rfTiendas(); sel.innerHTML = L.map(t=> `<option value="${esc(t)}">${esc(t)}</option>`).join(''); sel.value = L.includes(v) ? v : L[0];
@@ -20649,7 +20705,7 @@ function mmLlenarTiendas(){
 // Al abrir Merma (desde el menú, al recargar en esta opción o al entrar directo).
 function mmAlEntrar(){ if($('mmsub-panel-nuevo').style.display !== 'none') mmPreparar(); else { mmFechasHoy(); mmCargarLista(); } }
 function mmPreparar(){
-  mmLlenarTiendas();
+  mmLlenarTiendas(); mmLlenarCampanas();
   $('mm-inicio').hidden = !!mmTraslado; $('mm-form').hidden = !mmTraslado;
   if(mmTraslado) renderMmForm(); else mmListarAbiertos();
 }
@@ -20663,15 +20719,16 @@ async function mmListarAbiertos(){
   }catch(err){ console.warn('Traslados abiertos:', err); }
 }
 async function mmIniciar(){
-  const tienda = $('mm-tienda').value, fecha = $('mm-fecha').value;
+  const tienda = $('mm-tienda').value, fecha = $('mm-fecha').value, campana = mmNormCampana($('mm-campana').value);
   if(!tienda || !fecha){ showMsg('mm-msg', 'err', 'Elige la tienda y la fecha.'); return; }
+  if(!campana){ showMsg('mm-msg', 'err', 'Elige o escribe la campaña de la merma.'); $('mm-campana').focus(); return; }
   $('btn-mm-iniciar').disabled = true;
   try{
-    try{ localStorage.setItem('mm:tienda', tienda); }catch(e){}
+    try{ localStorage.setItem('mm:tienda', tienda); localStorage.setItem('mm:campana', campana); localStorage.setItem('mm:campana-dia', mmHoy()); }catch(e){}
     const id = await mmCorrelativo('merma_traslado', 'TM'), ahora = new Date().toISOString();
-    const t = { correlativo: id, estado:'ABIERTO', tienda, fecha, usuario: currentUserAlias, usuario_email: currentUserEmail, fecha_creacion: ahora, actualizado_en: ahora, cajas: 0, bultos: 0, unidades: 0 };
+    const t = { correlativo: id, estado:'ABIERTO', tienda, fecha, campana, usuario: currentUserAlias, usuario_email: currentUserEmail, fecha_creacion: ahora, actualizado_en: ahora, cajas: 0, bultos: 0, unidades: 0 };
     await mermaTrasladosRef.doc(id).set(Object.assign({ creado_en: firebase.firestore.FieldValue.serverTimestamp() }, t));
-    await logAccion('merma_iniciado', { detalle: `${id} · ${tienda} · ${mmFechaTxt(fecha)}` });
+    await logAccion('merma_iniciado', { detalle: `${id} · ${tienda} · ${mmFechaTxt(fecha)} · ${campana}` });
     mmLeidos = false; mmCargarEnForm(Object.assign({ id }, t), []);
     showMsg('mm-msg', 'ok', `Traslado ${id} iniciado. Crea la primera caja.`);
   }catch(err){ console.error(err); showMsg('mm-msg', 'err', 'No se pudo iniciar el traslado: ' + err.message); }
@@ -20681,7 +20738,7 @@ function mmCargarEnForm(t, cajas){
   mmTraslado = t;
   const foto = (f, nombre)=> ({ id: 'sf' + (++mmFotoN), url: f.url, remoto: f.url, path: f.path, tam: f.tam, nombre });
   // Las cajas de antes (sin estado) quedan cerradas, menos la última.
-  mmCajas = cajas.map((c, k)=> ({ id: c.id, cerrada: c.estado ? c.estado === 'CERRADA' : k < cajas.length - 1, items: [...(c.items || []).map((it, i)=> ({ sku: it.sku || '', descripcion: it.descripcion || '', cantidad: String(it.cantidad || ''), fotos: (it.fotos || []).map(f=> foto(f, 'item' + (i + 1))) })), mmNuevoItem()] }));
+  mmCajas = cajas.map((c, k)=> ({ id: c.id, cerrada: c.estado ? c.estado === 'CERRADA' : k < cajas.length - 1, items: [...(c.items || []).map((it, i)=> ({ sku: it.sku || '', descripcion: it.descripcion || '', cantidad: String(it.cantidad || ''), motivo: it.motivo || '', fotos: (it.fotos || []).map(f=> foto(f, 'item' + (i + 1))) })), mmNuevoItem()] }));
   const abierta = mmCajas.findIndex(c=> !c.cerrada); mmActiva = abierta >= 0 ? abierta : mmCajas.length - 1;
   $('mm-ok').hidden = true; $('mm-inicio').hidden = true; $('mm-form').hidden = false; renderMmForm(); mmNube('ok');
 }
@@ -20698,9 +20755,9 @@ async function mmContinuar(id){
 }
 function mmLimpiarForm(){ mmCajas.forEach(c=> c.items.forEach(it=> it.fotos.forEach(f=>{ if(f.blob) URL.revokeObjectURL(f.url); }))); mmTraslado = null; mmCajas = []; mmActiva = -1; clearTimeout(mmGuardarTimer); }
 // ---- Formulario: cajas y productos ----
-const mmVacio = it=> !it.sku.trim() && !String(it.cantidad).trim() && !String(it.descripcion || '').trim() && !it.fotos.length;
-const mmCompleto = it=> it.sku.trim() && String(it.descripcion || '').trim() && Number(it.cantidad) > 0 && it.fotos.length;
-const mmFaltan = it=> [!it.sku.trim() && 'sku', !(Number(it.cantidad) > 0) && 'cantidad', !String(it.descripcion || '').trim() && 'descripcion', !it.fotos.length && 'fotos'].filter(Boolean);
+const mmVacio = it=> !it.sku.trim() && !String(it.cantidad).trim() && !String(it.descripcion || '').trim() && !it.motivo && !it.fotos.length;
+const mmCompleto = it=> it.sku.trim() && String(it.descripcion || '').trim() && Number(it.cantidad) > 0 && it.motivo && it.fotos.length;
+const mmFaltan = it=> [!it.sku.trim() && 'sku', !(Number(it.cantidad) > 0) && 'cantidad', !String(it.descripcion || '').trim() && 'descripcion', !it.motivo && 'motivo', !it.fotos.length && 'fotos'].filter(Boolean);
 const mmProds = c=> c.items.filter(it=> !mmVacio(it));
 const mmUnd = c=> mmProds(c).reduce((s, it)=> s + (Number(it.cantidad) || 0), 0);
 function mmThumbs(fotos, i){
@@ -20710,7 +20767,7 @@ function mmThumbs(fotos, i){
 function renderMmForm(){
   if(!mmTraslado) return;
   $('mm-bar-corr').textContent = mmTraslado.id;
-  $('mm-bar-info').textContent = `🏬 ${mmTraslado.tienda} · 📅 ${mmFechaTxt(mmTraslado.fecha)}`;
+  $('mm-bar-info').textContent = `🏬 ${mmTraslado.tienda} · 📅 ${mmFechaTxt(mmTraslado.fecha)} · 🎯 ${mmCampanaDe(mmTraslado)}`;
   $('btn-mm-cerrar').textContent = `🔒 Cerrar traslado de merma del ${mmFechaTxt(mmTraslado.fecha)} · ${mmTraslado.tienda}`;
   $('mm-cajas').innerHTML = mmCajas.length ? mmCajas.map((c, i)=> `<div role="button" tabindex="0" class="mm-caja-chip ${c.cerrada ? 'cerrada' : 'abierta'}${i === mmActiva ? ' activa' : ''}${mmProds(c).length ? '' : ' vacia'}" data-mm-caja="${esc(i)}"><b>📦 ${esc(c.id)}</b><span>${esc(mmProds(c).length)} producto(s) · ${esc(anFmt(mmUnd(c)))} und</span><i>${c.cerrada ? '🔒 CERRADA' : '✏ ABIERTA'}</i>` +
       `<button type="button" class="mm-tg" data-mm-tg="${esc(i)}">${c.cerrada ? '🔓 Abrir caja' : '🔒 Cerrar caja'}</button></div>`).join('')
@@ -20724,13 +20781,14 @@ function renderMmForm(){
   if(c && c.cerrada){
     $('mm-items').innerHTML = `<div class="mm-cerrada-aviso">🔒 Caja cerrada con ${esc(mmProds(c).length)} producto(s) · ${esc(anFmt(mmUnd(c)))} und. Para agregar o corregir, toca <b>🔓 Abrir caja</b>.</div>` +
       mmProds(c).map(it=> `<div class="mm-solo-lect"><div class="rf-fotos">${it.fotos.slice(0, 3).map(f=> `<div class="rf-thumb" data-mm-fid="${esc(f.id)}" data-mm-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt=""></div>`).join('')}</div>` +
-        `<div class="sl-txt"><b>${esc(it.sku)}</b><br><span class="hint">${esc(it.descripcion)}</span></div><div class="sl-cant">${esc(anFmt(Number(it.cantidad) || 0))} und</div></div>`).join('');
+        `<div class="sl-txt"><b>${esc(it.sku)}</b>${it.motivo ? ` <span class="mm-mot-chip">${esc(it.motivo)}</span>` : ''}<br><span class="hint">${esc(it.descripcion)}</span></div><div class="sl-cant">${esc(anFmt(Number(it.cantidad) || 0))} und</div></div>`).join('');
   }else if(c){
     $('mm-items').innerHTML = c.items.map((it, i)=> `<div class="rf-item${mmCompleto(it) ? ' completo' : ''}" data-mm-item="${esc(i)}"><div class="rf-item-cab"><b>${mmCompleto(it) ? '✓ ' : ''}Producto ${esc(i + 1)}</b>${c.items.length > 1 && !mmVacio(it) ? `<button type="button" class="rf-del" data-mm-del="${esc(i)}">✕ Quitar</button>` : ''}</div>` +
       `<div class="rf-item-grid"><div class="rf-sku-box"><label>SKU *</label><div class="rf-sku-fila"><input type="text" class="upper${(it._faltan || []).includes('sku') ? ' rf-falta' : ''}" data-mm-campo="sku" value="${esc(it.sku)}" autocomplete="off" autocapitalize="characters" enterkeyhint="next" placeholder="Código o descripción">` +
         `<button type="button" class="rf-scan" data-mm-scan="${esc(i)}" title="Escanear código de barras con la cámara" aria-label="Escanear código de barras">▦</button></div><div class="rf-sug" hidden></div></div>` +
       `<div class="rf-cant"><label>Cantidad * <span class="hint">(mayor a 0)</span></label><div class="rf-stepper"><button type="button" data-mm-paso="-1" aria-label="Menos">−</button><input type="number" min="1" step="1" inputmode="numeric" enterkeyhint="go" data-mm-campo="cantidad" value="${esc(it.cantidad)}" placeholder="0" class="${(it._faltan || []).includes('cantidad') ? 'rf-falta' : ''}"><button type="button" data-mm-paso="1" aria-label="Más">+</button></div></div>` +
       `<div class="rf-desc"><label>Descripción *</label><input type="text" data-mm-campo="descripcion" value="${esc(it.descripcion)}" placeholder="Se completa con el SKU si existe" class="${(it._faltan || []).includes('descripcion') ? 'rf-falta' : ''}"></div></div>` +
+      `<div class="mm-motivo"><label>Motivo de la merma *</label><div class="mm-motivos${(it._faltan || []).includes('motivo') ? ' rf-falta' : ''}">${MM_MOTIVOS.map(m=> `<button type="button" class="mm-mot${it.motivo === m ? ' sel' : ''}" data-mm-motivo="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>` +
       `<span class="rf-lbl">📷 Fotos del producto * <span class="hint">(una o varias)</span></span><div class="rf-fotos${(it._faltan || []).includes('fotos') ? ' rf-falta' : ''}">${mmThumbs(it.fotos, i)}</div></div>`).join('');
   }
   mmResumen();
@@ -20751,6 +20809,7 @@ function mmActualizarMarcas(i){
   const it = (mmCaja() || {}).items[i], caja = document.querySelector(`#mm-items [data-mm-item="${i}"]`); if(!it || !it._faltan || !caja) return;
   it._faltan = mmFaltan(it).filter(f=> it._faltan.includes(f));
   ['sku', 'cantidad', 'descripcion'].forEach(k=> caja.querySelector(`[data-mm-campo="${k}"]`).classList.toggle('rf-falta', it._faltan.includes(k)));
+  caja.querySelector('.mm-motivos').classList.toggle('rf-falta', it._faltan.includes('motivo'));
   caja.querySelector('.rf-fotos').classList.toggle('rf-falta', it._faltan.includes('fotos'));
 }
 function mmAvisarIncompleto(ci, i){
@@ -20813,7 +20872,7 @@ function mmNube(estado){
 const mmPendientes = new Set();
 function mmAutoguardar(cajaId){ const c = cajaId ? mmCajas.find(x=> x.id === cajaId) : mmCaja(); if(!c) return; mmPendientes.add(c.id); mmNube('pendiente'); clearTimeout(mmGuardarTimer); mmGuardarTimer = setTimeout(mmGuardarAhora, 700); }
 function mmDatosCaja(c){
-  const items = mmProds(c).map(it=> ({ sku: it.sku.trim().toUpperCase(), descripcion: it.descripcion.trim(), cantidad: Number(it.cantidad) || 0, fotos: it.fotos.filter(f=> f.path).map(f=> ({ url: f.remoto, path: f.path, tam: f.tam || 0 })) }));
+  const items = mmProds(c).map(it=> ({ sku: it.sku.trim().toUpperCase(), descripcion: it.descripcion.trim(), cantidad: Number(it.cantidad) || 0, motivo: it.motivo || '', fotos: it.fotos.filter(f=> f.path).map(f=> ({ url: f.remoto, path: f.path, tam: f.tam || 0 })) }));
   return { items, cant_items: items.length, unidades: items.reduce((s, it)=> s + it.cantidad, 0), skus: items.map(it=> it.sku), actualizado_en: new Date().toISOString() };
 }
 function mmGuardarAhora(){
@@ -20937,7 +20996,7 @@ $('btn-mm-add').addEventListener('click', ()=>{
   const c = mmCaja(); if(!c) return;
   const i = c.items.findIndex(it=> !mmVacio(it) && !mmCompleto(it)); if(i >= 0){ mmAvisarIncompleto(mmActiva, i); return; }
   const u = c.items.length - 1;
-  if(u >= 0 && mmVacio(c.items[u])){ rfAviso(`Registra el producto ${u + 1}`, `Antes de agregar uno nuevo, registra el producto ${u + 1}: SKU, cantidad, descripción y al menos una foto.`, ()=> mmFoco(u, 'sku')); return; }
+  if(u >= 0 && mmVacio(c.items[u])){ rfAviso(`Registra el producto ${u + 1}`, `Antes de agregar uno nuevo, registra el producto ${u + 1}: SKU, cantidad, descripción, motivo y al menos una foto.`, ()=> mmFoco(u, 'sku')); return; }
   c.items.push(mmNuevoItem()); renderMmForm(); mmFoco(c.items.length - 1, 'sku');
 });
 $('mm-items').addEventListener('input', e=>{
@@ -20972,6 +21031,10 @@ $('mmsub-panel-nuevo').addEventListener('click', e=>{
     return; }
   if(chip){ const ci = Number(chip.dataset.mmCaja); if(ci !== mmActiva){ mmGuardarAhora(); mmActiva = ci; renderMmForm(); } return; }
   const c = mmCaja(); if(!c) return;
+  const mot = e.target.closest('[data-mm-motivo]');
+  if(mot){ const i = Number(mot.closest('[data-mm-item]').dataset.mmItem), it = c.items[i]; it.motivo = mot.dataset.mmMotivo;
+    mot.parentElement.querySelectorAll('[data-mm-motivo]').forEach(b=> b.classList.toggle('sel', b === mot)); mmActualizarMarcas(i);
+    mot.closest('.rf-item').classList.toggle('completo', !!mmCompleto(it)); mmResumen(); mmAutoguardar(); return; }
   if(scan) mmEscanearSku(Number(scan.dataset.mmScan));
   else if(sug) mmElegirSku(Number(sug.closest('[data-mm-item]').dataset.mmItem), sug.dataset.mmSug);
   else if(paso){
@@ -21000,7 +21063,7 @@ async function mmCargarLista(forzar){
     mmLista.forEach(t=>{
       t.cajasLista = cajas.filter(c=> c.traslado_id === t.id).sort((a, b)=> a.id.localeCompare(b.id));
       t._und = t.cajasLista.reduce((s, c)=> s + (Number(c.unidades) || 0), 0);
-      t._txt = normalizarTexto([t.id, t.tienda, t.usuario, t.estado, ...t.cajasLista.flatMap(c=> [c.id, ...(c.items || []).map(it=> `${it.sku} ${it.descripcion}`)])].join(' '));
+      t._txt = normalizarTexto([t.id, t.tienda, t.usuario, t.estado, mmCampanaDe(t), ...t.cajasLista.flatMap(c=> [c.id, ...(c.items || []).map(it=> `${it.sku} ${it.descripcion} ${it.motivo || ''}`)])].join(' '));
     });
     mmLeidos = true;
     const tiendas = [...new Set(mmLista.map(t=> t.tienda))].sort(), usuarios = [...new Map(mmLista.map(t=> [t.usuario_email, t.usuario || t.usuario_email])).entries()];
@@ -21020,7 +21083,7 @@ function renderMmLista(){
   const L = mmFiltrados();
   $('mm-lista-res').textContent = `${L.length} traslado(s) · ${L.reduce((s, t)=> s + t.cajasLista.length, 0)} caja(s) / bulto(s) · ${mmAgruparItems(L.flatMap(t=> t.cajasLista)).length} ítem(s) · ${anFmt(L.reduce((s, t)=> s + t._und, 0))} und`;
   $('mm-lista').innerHTML = L.length ? L.slice(0, 300).map(t=> `<div class="mm-fila-c"><button type="button" class="mm-fila" data-mm-abrir="${esc(t.id)}"><span><span class="t">${esc(t.id)}</span> <span class="mm-est ${esc(t.estado)}">${t.estado === 'CERRADO' ? '🔒 CERRADO' : '📦 ABIERTO'}</span>${mmGuias(t).length ? ` <span title="Guías de remisión adjuntas">📄${mmGuias(t).length > 1 ? '×' + mmGuias(t).length : ''}</span>` : (t.estado === 'CERRADO' ? ' <span class="mm-sin-guia-chip" title="Este traslado no tiene guía de remisión">⚠ Sin guía</span>' : '')}<br>` +
-      `<span class="hint">🏬 ${esc(t.tienda)} · 📅 ${esc(mmFechaTxt(t.fecha))} · 👤 ${esc(t.usuario || '')}</span></span><span style="text-align:right;"><b>${esc(t.cajasLista.length)} bulto(s)</b><br><span class="hint">${esc(mmAgruparItems(t.cajasLista).length)} ítem(s) · ${esc(anFmt(t._und))} und</span></span></button></div>`).join('') +
+      `<span class="hint">🏬 ${esc(t.tienda)} · 📅 ${esc(mmFechaTxt(t.fecha))} · 🎯 ${esc(mmCampanaDe(t))} · 👤 ${esc(t.usuario || '')}</span></span><span style="text-align:right;"><b>${esc(t.cajasLista.length)} bulto(s)</b><br><span class="hint">${esc(mmAgruparItems(t.cajasLista).length)} ítem(s) · ${esc(anFmt(t._und))} und</span></span></button></div>`).join('') +
       (L.length > 300 ? `<p class="hint">Se muestran 300 de ${esc(L.length)}: usa los filtros.</p>` : '')
     : `<div class="hint">${mmLista.length ? 'Ningún traslado cumple los filtros.' : 'Aún no hay traslados de merma.'}</div>`;
 }
@@ -21047,13 +21110,14 @@ function mmAbrir(id){
       (t.estado === 'CERRADO' ? `<button type="button" class="btn btn-primary btn-sm" data-mm-det-rotulos="${esc(t.id)}">🏷 Rótulos A4</button><button type="button" class="btn btn-primary btn-sm" data-mm-det-imprimir="${esc(t.id)}">🖨 Imprimir etiquetas (Godex)</button>` : '') +
       `<button type="button" class="btn btn-ghost btn-sm" data-mm-det-excel="${esc(t.id)}">⬇ Excel</button>` +
       (mmPuedeEliminar() ? `<button type="button" class="btn btn-ghost btn-sm" data-mm-det-eliminar="${esc(t.id)}" style="color:#8A332A;">🗑 Eliminar</button>` : '') + `</div></div>` +
-    `<div class="rf-det-datos"><div><span>Tienda</span><b>🏬 ${esc(t.tienda)}</b></div><div><span>Fecha</span><b>📅 ${esc(mmFechaTxt(t.fecha))}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
+    `<div class="rf-det-datos"><div><span>Tienda</span><b>🏬 ${esc(t.tienda)}</b></div><div><span>Fecha</span><b>📅 ${esc(mmFechaTxt(t.fecha))}</b></div>` +
+      `<div><span>Campaña</span><b>🎯 ${esc(mmCampanaDe(t))}${dueno || mmVeTodos() ? ` <button type="button" class="btn btn-ghost btn-sm" data-mm-det-campana="${esc(t.id)}" title="Cambiar la campaña de este traslado">✏</button>` : ''}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
       `<div><span>Bultos (cajas)</span><b class="mm-bultos">${esc(t.cajasLista.length)}</b></div><div><span>Unidades</span><b>${esc(anFmt(t._und))}</b></div>` +
       (t.cerrado_en ? `<div><span>Cerrado</span><b>${esc(t.cerrado_por || '')} · ${esc(rfFechaTxt(t.cerrado_en))}</b></div>` : '') + `</div>` +
     mmGuiaHtml(t, dueno) +
     (t.cajasLista.length ? t.cajasLista.map(c=> `<div class="mm-det-caja"><b>📦 ${esc(c.id)}</b> <span class="mm-est ${c.estado === 'ABIERTA' ? 'ABIERTO' : ''}">${c.estado === 'ABIERTA' ? '✏ ABIERTA' : '🔒 CERRADA'}</span> <span class="hint">· ${esc((c.items || []).length)} producto(s) · ${esc(anFmt(c.unidades || 0))} und</span>` +
-      `<table><thead><tr><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Fotos</th></tr></thead><tbody>` +
-      ((c.items || []).map(it=> `<tr><td><b>${esc(it.sku)}</b></td><td>${esc(it.descripcion || '')}</td><td class="num">${esc(anFmt(it.cantidad))}</td><td><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mm-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="4" class="hint">Caja sin productos.</td></tr>') +
+      `<table><thead><tr><th>SKU</th><th>Descripción</th><th>Motivo</th><th class="num">Cantidad</th><th>Fotos</th></tr></thead><tbody>` +
+      ((c.items || []).map(it=> `<tr><td><b>${esc(it.sku)}</b></td><td>${esc(it.descripcion || '')}</td><td>${it.motivo ? `<span class="mm-mot-chip">${esc(it.motivo)}</span>` : '<span class="hint">—</span>'}</td><td class="num">${esc(anFmt(it.cantidad))}</td><td><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mm-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="5" class="hint">Caja sin productos.</td></tr>') +
       `</tbody></table></div>`).join('') : '<p class="hint">Este traslado no tiene cajas.</p>');
   $('mm-det-modal').hidden = false; document.body.classList.add('rf-modal-abierto');
 }
@@ -21286,14 +21350,180 @@ async function mmPdfGerencia(L, conFotos){
   }catch(err){ console.error(err); showToast('No se pudo armar el PDF: ' + (err.message || err), 'err'); }
   finally{ if(btn){ btn.disabled = false; btn.textContent = txtBtn; } }
 }
+// ---- Reporte de merma para contabilidad (cierre de campaña, por día) ----
+// Fecha + campañas de ese día (una o varias, en un PDF cada una o todas juntas). PDF A4 con resumen,
+// detalle por producto (foto, código, descripción, motivo, cantidad, costo), firmas al pie (quien ejecutó y el
+// Jefe de almacén, de Usuarios → ⑤ Firma y puesto) y anexo de fotos grandes. También en Excel.
+function mmRepTraslados(fecha, campanas){ const set = new Set(campanas); return mmLista.filter(t=> t.fecha === fecha && set.has(mmCampanaDe(t))); }
+function mmRepFilas(L){
+  let n = 0;
+  return L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=>{ const cant = Number(it.cantidad) || 0, cu = mmCosto(it.sku);
+    return { n: ++n, traslado: t.id, tienda: t.tienda, campana: mmCampanaDe(t), caja: c.id, sku: it.sku, desc: it.descripcion || '', motivo: it.motivo || 'SIN MOTIVO', cant, cu, total: Math.round(cu * cant * 100) / 100, fotos: (it.fotos || []).map(f=> f.url).filter(Boolean) }; })));
+}
+function mmRepAbrir(){
+  $('mm-rep-fecha').value = $('mm-desde').value && $('mm-desde').value === $('mm-hasta').value ? $('mm-desde').value : mmHoy();
+  mmRepCampanas(); $('mm-rep-modal').hidden = false;
+}
+function mmRepCampanas(){
+  const fecha = $('mm-rep-fecha').value, del = mmLista.filter(t=> t.fecha === fecha), porC = new Map();
+  del.forEach(t=>{ const k = mmCampanaDe(t), x = porC.get(k) || { tras: 0, cajas: 0 }; x.tras++; x.cajas += t.cajasLista.length; porC.set(k, x); });
+  $('mm-rep-camps').innerHTML = porC.size ? [...porC.entries()].sort((a, b)=> a[0].localeCompare(b[0], 'es')).map(([k, x])=> `<label><input type="checkbox" data-mm-rep-camp="${esc(k)}" checked> <b>${esc(k)}</b><span class="hint">${esc(x.tras)} traslado(s) · ${esc(x.cajas)} caja(s)</span></label>`).join('')
+    : `<p class="hint">No hay traslados de merma el ${esc(mmFechaTxt(fecha))}${mmVeTodos() ? '' : ' (solo ves los tuyos)'}.</p>`;
+  mmRepAviso();
+}
+function mmRepElegidas(){ return [...document.querySelectorAll('[data-mm-rep-camp]:checked')].map(x=> x.dataset.mmRepCamp); }
+function mmRepAviso(){
+  const L = mmRepTraslados($('mm-rep-fecha').value, mmRepElegidas()), ab = L.filter(t=> t.estado !== 'CERRADO'), sinMot = mmRepFilas(L).filter(f=> f.motivo === 'SIN MOTIVO').length, sinCosto = mmRepFilas(L).filter(f=> !f.cu).length;
+  $('mm-rep-aviso').innerHTML = [ab.length && `<div class="rfj-est pend">⚠ ${esc(ab.length)} traslado(s) todavía abierto(s): ${esc(ab.map(t=> t.id).join(', '))}. Salen igual con lo que tienen.</div>`,
+    sinMot && `<div class="rfj-est pend">⚠ ${esc(sinMot)} producto(s) sin motivo (registrados antes de este cambio).</div>`, sinCosto && `<div class="rfj-est pend">⚠ ${esc(sinCosto)} producto(s) sin costo en Productos: salen con S/ 0.00.</div>`].filter(Boolean).join('');
+}
+const mmImgGrandeCache = new Map();
+function mmImagenGrande(url){
+  if(!mmImgGrandeCache.has(url)) mmImgGrandeCache.set(url, (async ()=>{
+    const r = await fetch(url); if(!r.ok) throw new Error('HTTP ' + r.status);
+    const bmp = await createImageBitmap(await r.blob()), k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return { data: cv.toDataURL('image/jpeg', 0.75), w: cv.width, h: cv.height };
+  })().catch(err=>{ mmImgGrandeCache.delete(url); throw err; }));
+  return mmImgGrandeCache.get(url);
+}
+async function mmRepFirmas(){ try{ return new Map((await firmasRef.get()).docs.map(d=> [d.id, d.data()])); }catch(err){ console.warn('Firmas no disponibles:', err); return new Map(); } }
+const mmPdfTxt = t=> String(t == null ? '' : t).replace(/[→]/g, '->').replace(/[^\x00-\xFF]/g, '');   // la fuente del PDF no tiene emojis ni flechas
+async function mmReportePdf(fecha, campanas, conAnexo, firmas, avance){
+  const L = mmRepTraslados(fecha, campanas), filas = mmRepFilas(L);
+  if(!filas.length) throw new Error(`no hay productos de merma de ${campanas.join(', ')} el ${mmFechaTxt(fecha)}`);
+  // Fotos: una miniatura por producto para la tabla y, si se pide, todas en grande para el anexo.
+  const minis = new Map(), grandes = new Map(), uMini = [...new Set(filas.map(f=> f.fotos[0]).filter(Boolean))], uGrande = conAnexo ? [...new Set(filas.flatMap(f=> f.fotos))] : [];
+  let k = 0; const total = uMini.length + uGrande.length;
+  for(const u of uMini){ avance(`⏳ Fotos ${++k} de ${total}…`); try{ minis.set(u, await mmImagenMini(u)); }catch(e){ console.warn('Foto no disponible:', u, e); } }
+  for(const u of uGrande){ avance(`⏳ Fotos ${++k} de ${total}…`); try{ grandes.set(u, await mmImagenGrande(u)); }catch(e){ console.warn('Foto no disponible:', u, e); } }
+  avance('⏳ Armando PDF…');
+  const doc = new jspdf.jsPDF({ unit:'pt', format:'a4', orientation:'portrait' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 32;
+  const AZUL = [27, 42, 74], MORADO = [90, 44, 120], GRIS = [110, 118, 130];
+  const campTxt = campanas.join(' / '), tiendas = [...new Set(L.map(t=> t.tienda))], und = filas.reduce((s, f)=> s + f.cant, 0), valor = filas.reduce((s, f)=> s + f.total, 0);
+  const cajas = L.reduce((s, t)=> s + t.cajasLista.length, 0), ahora = new Date().toLocaleString('es-PE', { dateStyle:'short', timeStyle:'short' });
+  // Encabezado
+  doc.setFillColor(...AZUL); doc.rect(0, 0, W, 64, 'F');
+  doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('REPORTE DE MERMA', m, 30);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.text('Cierre de campaña - sustento para contabilidad', m, 47);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(`Fecha: ${mmFechaTxt(fecha)}`, W - m, 30, { align:'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(`Emitido: ${ahora}`, W - m, 47, { align:'right' });
+  doc.setTextColor(0);
+  // Datos
+  const datos = [['Campaña', campTxt], ['Origen', RF_CD], ['Tienda(s)', tiendas.join(', ')], ['Traslado(s)', L.map(t=> t.id).join(', ')], ['Emitido por', currentUserAlias || currentUserEmail]];
+  doc.autoTable({ startY: 76, body: datos.map(([a, b])=> [a, mmPdfTxt(b)]), theme:'plain', styles:{ fontSize: 9.5, cellPadding: 2.5 }, columnStyles:{ 0:{ fontStyle:'bold', cellWidth: 80, textColor: GRIS } }, margin:{ left: m, right: m } });
+  // Indicadores
+  let y = doc.lastAutoTable.finalY + 10; const kpis = [['Cajas', String(cajas)], ['Productos', String(filas.length)], ['Unidades', anFmt(und)], ['Valorizado', rfaSoles(valor)]];
+  const kw = (W - 2 * m - 3 * 10) / 4;
+  kpis.forEach(([t, v], i)=>{ const x = m + i * (kw + 10); doc.setFillColor(i === 3 ? 243 : 244, i === 3 ? 236 : 246, i === 3 ? 248 : 250); doc.setDrawColor(...(i === 3 ? MORADO : [205, 211, 220])); doc.roundedRect(x, y, kw, 46, 5, 5, 'FD');
+    doc.setFontSize(8.5); doc.setTextColor(...GRIS); doc.setFont('helvetica', 'normal'); doc.text(t.toUpperCase(), x + kw / 2, y + 15, { align:'center' });
+    doc.setFontSize(i === 3 ? 14 : 15); doc.setTextColor(...(i === 3 ? MORADO : AZUL)); doc.setFont('helvetica', 'bold'); doc.text(v, x + kw / 2, y + 35, { align:'center' }); });
+  doc.setTextColor(0); y += 60;
+  // Resumen por motivo
+  const porM = new Map(); filas.forEach(f=>{ const x = porM.get(f.motivo) || { und: 0, val: 0, n: 0 }; x.und += f.cant; x.val += f.total; x.n++; porM.set(f.motivo, x); });
+  const estilo = { styles:{ fontSize: 8.5, cellPadding: 3.5, valign:'middle', lineColor:[215, 220, 228], lineWidth: 0.5 }, headStyles:{ fillColor: AZUL, textColor: 255, halign:'center', fontStyle:'bold' }, alternateRowStyles:{ fillColor:[248, 249, 251] }, margin:{ left: m, right: m, top: 40, bottom: 40 } };
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Resumen por motivo', m, y);
+  doc.autoTable(Object.assign({ startY: y + 6, head: [['Motivo', 'Productos', 'Unidades', 'Valorizado', '%']],
+    body: [...porM.entries()].sort((a, b)=> b[1].val - a[1].val || b[1].und - a[1].und).map(([k, x])=> [k, x.n, anFmt(x.und), rfaSoles(x.val), valor ? (x.val / valor * 100).toFixed(1) + ' %' : '-']),
+    foot: [['TOTAL', { content: filas.length, styles:{ halign:'center' } }, { content: anFmt(und), styles:{ halign:'right' } }, { content: rfaSoles(valor), styles:{ halign:'right' } }, { content: valor ? '100 %' : '-', styles:{ halign:'right' } }]], footStyles:{ fillColor:[234, 238, 245], textColor: 0, fontStyle:'bold' },
+    columnStyles:{ 1:{ halign:'center' }, 2:{ halign:'right' }, 3:{ halign:'right' }, 4:{ halign:'right' } }, tableWidth: 360 }, estilo));
+  // Detalle
+  y = doc.lastAutoTable.finalY + 18; if(y > H - 120){ doc.addPage(); y = 50; }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Detalle de productos', m, y);
+  const FOTO = 42;
+  doc.autoTable(Object.assign({ startY: y + 6, head: [['N°', 'Foto', 'Caja', 'Código', 'Descripción', 'Motivo', 'Cant.', 'C. unit.', 'Total']],
+    body: filas.map(f=> [f.n, '', f.caja, f.sku, mmPdfTxt(f.desc), f.motivo, anFmt(f.cant), rfaSoles(f.cu), rfaSoles(f.total)]),
+    foot: [['', '', '', '', 'TOTAL', '', anFmt(und), '', rfaSoles(valor)]], footStyles:{ fillColor:[234, 238, 245], textColor: 0, fontStyle:'bold', halign:'right' },
+    columnStyles:{ 0:{ cellWidth: 22, halign:'center' }, 1:{ cellWidth: FOTO + 8, minCellHeight: FOTO + 6 }, 2:{ cellWidth: 52 }, 3:{ cellWidth: 58, fontStyle:'bold' }, 4:{ cellWidth: 'auto' }, 5:{ cellWidth: 56, halign:'center' }, 6:{ cellWidth: 38, halign:'right' }, 7:{ cellWidth: 52, halign:'right' }, 8:{ cellWidth: 58, halign:'right', fontStyle:'bold' } },
+    didDrawCell: d=>{ if(d.section !== 'body' || d.column.index !== 1) return; const f = filas[d.row.index], im = f && minis.get(f.fotos[0]); if(!im) return;
+      const e = Math.min(FOTO / im.w, FOTO / im.h), w = im.w * e, h = im.h * e; doc.addImage(im.data, 'JPEG', d.cell.x + (d.cell.width - w) / 2, d.cell.y + (d.cell.height - h) / 2, w, h); } }, estilo));
+  // Firmas: quien ejecutó (cada usuario de los traslados) y el Jefe de almacén.
+  const jefe = [...firmas.values()].find(f=> f.jefe_almacen);
+  const firmantes = [...new Map(L.map(t=> [t.usuario_email, t.usuario || t.usuario_email])).entries()]
+    .map(([e, alias])=>{ const f = firmas.get(e) || {}; return { rol: 'Ejecutado por', nombre: f.nombre || alias, puesto: f.puesto || '', firma: f.firma || '' }; });
+  firmantes.push(jefe ? { rol: 'Revisado y aprobado', nombre: jefe.nombre || jefe.email, puesto: jefe.puesto || 'JEFE DE ALMACÉN', firma: jefe.firma || '' } : { rol: 'Revisado y aprobado', nombre: '', puesto: 'JEFE DE ALMACÉN', firma: '' });
+  const porFila = Math.min(3, firmantes.length), fw = (W - 2 * m - (porFila - 1) * 24) / porFila, fh = 108;
+  y = doc.lastAutoTable.finalY + 26;
+  const filasFirma = Math.ceil(firmantes.length / porFila);
+  if(y + filasFirma * (fh + 10) + 20 > H - 40){ doc.addPage(); y = 56; }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(0); doc.text('Firmas', m, y); y += 10;
+  firmantes.forEach((f, i)=>{
+    const x = m + (i % porFila) * (fw + 24), yy = y + Math.floor(i / porFila) * (fh + 10);
+    doc.setFontSize(8.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...GRIS); doc.text(f.rol.toUpperCase(), x + fw / 2, yy + 10, { align:'center' });
+    if(f.firma){ try{ const ip = doc.getImageProperties(f.firma), e = Math.min((fw - 20) / ip.width, 54 / ip.height), w = ip.width * e, h = ip.height * e; doc.addImage(f.firma, 'PNG', x + (fw - w) / 2, yy + 70 - h, w, h); }catch(e){ console.warn('Firma inválida', e); } }
+    doc.setDrawColor(60); doc.setLineWidth(0.8); doc.line(x + 8, yy + 74, x + fw - 8, yy + 74);
+    doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(mmPdfTxt(f.nombre) || ' ', x + fw / 2, yy + 87, { align:'center', maxWidth: fw - 6 });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS); doc.text(mmPdfTxt(f.puesto) || ' ', x + fw / 2, yy + 99, { align:'center', maxWidth: fw - 6 });
+  });
+  doc.setTextColor(0);
+  // Anexo de fotos grandes: 2 columnas x 3 filas por hoja, con su código, descripción, caja, motivo y cantidad.
+  if(conAnexo){
+    const fotos = filas.flatMap(f=> f.fotos.map((u, j)=> ({ u, f, j, de: f.fotos.length }))).filter(x=> grandes.has(x.u));
+    if(fotos.length){
+      const cw = (W - 2 * m - 16) / 2, ch = (H - 2 * 50 - 2 * 14) / 3, ih = ch - 34;
+      fotos.forEach((x, i)=>{
+        if(i % 6 === 0){ doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...AZUL); doc.text('ANEXO FOTOGRÁFICO', m, 36); doc.setTextColor(0); }
+        const col = i % 2, fil = Math.floor((i % 6) / 2), cx = m + col * (cw + 16), cy = 46 + fil * (ch + 14), im = grandes.get(x.u);
+        doc.setDrawColor(215, 220, 228); doc.setLineWidth(0.6); doc.roundedRect(cx, cy, cw, ch, 4, 4, 'S');
+        const e = Math.min((cw - 12) / im.w, (ih - 8) / im.h), w = im.w * e, h = im.h * e; doc.addImage(im.data, 'JPEG', cx + (cw - w) / 2, cy + 4 + (ih - 8 - h) / 2, w, h);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(mmPdfTxt(`${x.f.n}. ${x.f.sku} - ${x.f.desc}`), cx + 6, cy + ih + 10, { maxWidth: cw - 12 });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+        doc.text(`Caja ${x.f.caja}  ·  ${x.f.motivo}  ·  ${anFmt(x.f.cant)} und${x.de > 1 ? `  ·  foto ${x.j + 1} de ${x.de}` : ''}`, cx + 6, cy + ih + 24, { maxWidth: cw - 12 }); doc.setTextColor(0);
+      });
+    }
+  }
+  // Pie de página
+  const np = doc.getNumberOfPages();
+  for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setDrawColor(215, 220, 228); doc.setLineWidth(0.5); doc.line(m, H - 26, W - m, H - 26);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+    doc.text(mmPdfTxt(`Reporte de merma · ${campTxt} · ${mmFechaTxt(fecha)}`), m, H - 14, { maxWidth: W - 2 * m - 70 }); doc.text(`Pág. ${i} de ${np}`, W - m, H - 14, { align:'right' }); }
+  doc.setProperties({ title: `Reporte de merma ${campTxt} ${mmFechaTxt(fecha)}` });
+  const nombre = `merma_${fecha}_${campanas.length > 1 ? 'varias_campanas' : campanas[0].replace(/[^A-Z0-9]+/gi, '_').replace(/^_|_$/g, '')}.pdf`;
+  return { doc, nombre, filas: filas.length, valor };
+}
+async function mmRepGenerar(){
+  const fecha = $('mm-rep-fecha').value, camps = mmRepElegidas(), junto = document.querySelector('[name="mm-rep-modo"]:checked').value === 'junto', anexo = $('mm-rep-anexo').checked;
+  if(!fecha || !camps.length){ showToast('Elige la fecha y al menos una campaña.', 'err'); return; }
+  const btn = $('btn-mm-rep-pdf'), txt = btn.textContent; btn.disabled = true;
+  try{
+    const firmas = await mmRepFirmas(), grupos = junto ? [camps] : camps.map(c=> [c]), hechos = [];
+    for(const g of grupos){ const r = await mmReportePdf(fecha, g, anexo, firmas, t=>{ btn.textContent = (grupos.length > 1 ? `${hechos.length + 1}/${grupos.length} ` : '') + t; }); r.doc.save(r.nombre); hechos.push(r); }
+    await logAccion('merma_reporte_contabilidad', { detalle: `${mmFechaTxt(fecha)} · ${camps.join(', ')} · ${hechos.length} PDF(s) · ${hechos.reduce((s, r)=> s + r.filas, 0)} producto(s) · ${rfaSoles(hechos.reduce((s, r)=> s + r.valor, 0))}` });
+    showToast(`${hechos.length} PDF(s) de merma listos.`, 'ok'); $('mm-rep-modal').hidden = true;
+  }catch(err){ console.error(err); showToast('No se pudo armar el reporte: ' + (err.message || err), 'err'); }
+  finally{ btn.disabled = false; btn.textContent = txt; }
+}
+function mmRepExcel(){
+  const fecha = $('mm-rep-fecha').value, camps = mmRepElegidas(), filas = mmRepFilas(mmRepTraslados(fecha, camps));
+  if(!filas.length){ showToast('No hay productos de merma para esa fecha y campañas.', 'err'); return; }
+  const det = filas.map(f=> ({ 'N°': f.n, 'Fecha': rfExcelFecha(fecha + 'T12:00:00'), 'Campaña': f.campana, 'Tienda': f.tienda, 'Traslado': f.traslado, 'Caja': f.caja, 'Código': f.sku, 'Descripción': f.desc, 'Motivo': f.motivo, 'Cantidad': f.cant, 'Costo unitario': f.cu, 'Costo total': f.total, 'N° fotos': f.fotos.length }));
+  const porM = new Map(); filas.forEach(f=>{ const x = porM.get(f.motivo) || { und: 0, val: 0, n: 0 }; x.und += f.cant; x.val += f.total; x.n++; porM.set(f.motivo, x); });
+  const valor = filas.reduce((s, f)=> s + f.total, 0);
+  const res = [...porM.entries()].map(([k, x])=> ({ 'Motivo': k, 'Productos': x.n, 'Unidades': x.und, 'Valorizado': Math.round(x.val * 100) / 100, '%': valor ? Math.round(x.val / valor * 1000) / 10 : 0 }));
+  const wb = XLSX.utils.book_new();
+  const w1 = XLSX.utils.json_to_sheet(det); w1['!cols'] = [5, 12, 26, 22, 12, 12, 14, 44, 13, 10, 13, 13, 9].map(w=> ({ wch: w })); w1['!autofilter'] = { ref: w1['!ref'] }; rfExcelFormatoFechas(w1, ['Fecha']);
+  const w2 = XLSX.utils.json_to_sheet(res); w2['!cols'] = [16, 10, 10, 13, 8].map(w=> ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, w1, 'Detalle'); XLSX.utils.book_append_sheet(wb, w2, 'Resumen por motivo');
+  XLSX.writeFile(wb, `merma_${fecha}_${camps.length > 1 ? 'varias_campanas' : camps[0].replace(/[^A-Z0-9]+/gi, '_')}.xlsx`);
+  logAccion('merma_reporte_contabilidad', { detalle: `Excel ${mmFechaTxt(fecha)} · ${camps.join(', ')} · ${filas.length} producto(s)` });
+}
+$('mm-rep-modal').addEventListener('click', e=>{
+  if(e.target.id === 'mm-rep-modal' || e.target.closest('#btn-mm-rep-cancelar')){ $('mm-rep-modal').hidden = true; return; }
+  if(e.target.closest('#btn-mm-rep-pdf')){ mmRepGenerar(); return; }
+  if(e.target.closest('#btn-mm-rep-excel')){ mmRepExcel(); return; }
+});
+$('mm-rep-modal').addEventListener('change', e=>{ if(e.target.id === 'mm-rep-fecha') mmRepCampanas(); else if(e.target.dataset.mmRepCamp != null) mmRepAviso(); });
+// Costo unitario del producto (del catálogo de Productos); 0 si no tiene.
+function mmCosto(sku){ const k = rfaCodProducto(sku); return k && productos[k] ? (Number(productos[k].costo) || 0) : 0; }
 function mmExcel(L, nombre){
   if(!L.length){ showToast('No hay traslados para exportar con estos filtros.', 'err'); return; }
   const fecha = f=> rfExcelFecha(f ? f + 'T12:00:00' : '');
-  const resumen = L.map(t=> ({ 'Traslado': t.id, 'Estado': t.estado, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Bultos (cajas)': t.cajasLista.length, 'Unidades': t._und, 'Usuario': t.usuario || '', 'Cerrado por': t.cerrado_por || '', 'Guía de remisión': mmGuias(t).length ? 'SÍ' : 'NO', 'N° guías': mmGuias(t).length, 'Fecha de cierre': rfExcelFecha(t.cerrado_en), 'Hora de cierre': rfExcelHora(t.cerrado_en) }));
-  const detalle = L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=> ({ 'Traslado': t.id, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Caja': c.id, 'SKU': it.sku, 'Descripción': it.descripcion || '', 'Cantidad': Number(it.cantidad) || 0, 'N° fotos': (it.fotos || []).length, 'Usuario': c.usuario || '' }))));
+  const resumen = L.map(t=> ({ 'Traslado': t.id, 'Estado': t.estado, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Campaña': mmCampanaDe(t), 'Bultos (cajas)': t.cajasLista.length, 'Unidades': t._und, 'Usuario': t.usuario || '', 'Cerrado por': t.cerrado_por || '', 'Guía de remisión': mmGuias(t).length ? 'SÍ' : 'NO', 'N° guías': mmGuias(t).length, 'Fecha de cierre': rfExcelFecha(t.cerrado_en), 'Hora de cierre': rfExcelHora(t.cerrado_en) }));
+  const detalle = L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=> ({ 'Traslado': t.id, 'Tienda': t.tienda, 'Fecha': fecha(t.fecha), 'Campaña': mmCampanaDe(t), 'Caja': c.id, 'SKU': it.sku, 'Descripción': it.descripcion || '', 'Motivo': it.motivo || '', 'Cantidad': Number(it.cantidad) || 0, 'Costo unitario': mmCosto(it.sku), 'Costo total': Math.round(mmCosto(it.sku) * (Number(it.cantidad) || 0) * 100) / 100, 'N° fotos': (it.fotos || []).length, 'Usuario': c.usuario || '' }))));
   const wb = XLSX.utils.book_new();
-  const ws1 = XLSX.utils.json_to_sheet(resumen); ws1['!cols'] = [12, 10, 26, 12, 14, 10, 18, 18, 10, 14, 10].map(w=> ({ wch: w })); ws1['!autofilter'] = { ref: ws1['!ref'] }; rfExcelFormatoFechas(ws1, ['Fecha', 'Fecha de cierre']);
-  const ws2 = XLSX.utils.json_to_sheet(detalle.length ? detalle : [{ 'Traslado': '' }]); ws2['!cols'] = [12, 26, 12, 12, 16, 44, 10, 9, 18].map(w=> ({ wch: w })); ws2['!autofilter'] = { ref: ws2['!ref'] }; rfExcelFormatoFechas(ws2, ['Fecha']);
+  const ws1 = XLSX.utils.json_to_sheet(resumen); ws1['!cols'] = [12, 10, 26, 12, 26, 14, 10, 18, 18, 10, 14, 10].map(w=> ({ wch: w })); ws1['!autofilter'] = { ref: ws1['!ref'] }; rfExcelFormatoFechas(ws1, ['Fecha', 'Fecha de cierre']);
+  const ws2 = XLSX.utils.json_to_sheet(detalle.length ? detalle : [{ 'Traslado': '' }]); ws2['!cols'] = [12, 26, 12, 26, 12, 16, 44, 14, 10, 12, 12, 9, 18].map(w=> ({ wch: w })); ws2['!autofilter'] = { ref: ws2['!ref'] }; rfExcelFormatoFechas(ws2, ['Fecha']);
   XLSX.utils.book_append_sheet(wb, ws1, 'Traslados'); XLSX.utils.book_append_sheet(wb, ws2, 'Detalle por caja');
   XLSX.writeFile(wb, nombre);
   logAccion('merma_exportado', { detalle: `Excel de merma: ${L.length} traslado(s), ${detalle.length} fila(s)` });
@@ -21310,6 +21540,15 @@ async function mmEliminar(id){
     mmLista = mmLista.filter(x=> x.id !== id); mmCerrarDetalle(); renderMmLista(); showToast(`Traslado ${id} eliminado.`, 'ok');
   }catch(err){ console.error(err); showToast('No se pudo eliminar: ' + err.message, 'err'); }
 }
+async function mmCambiarCampana(t){
+  const v = prompt(`Campaña del traslado ${t.id} (${mmFechaTxt(t.fecha)} · ${t.tienda}):`, t.campana || ''); if(v == null) return;
+  const campana = mmNormCampana(v); if(!campana){ showToast('Escribe la campaña.', 'err'); return; }
+  try{
+    await mermaTrasladosRef.doc(t.id).update({ campana, actualizado_en: new Date().toISOString() });
+    await logAccion('merma_campana', { detalle: `${t.id}: campaña ${t.campana || '(sin campaña)'} → ${campana}` });
+    t.campana = campana; t._txt = t._txt + ' ' + normalizarTexto(campana); mmAbrir(t.id); renderMmLista(); showToast(`Campaña de ${t.id}: ${campana}.`, 'ok');
+  }catch(err){ console.error(err); showToast('No se pudo cambiar la campaña: ' + err.message, 'err'); }
+}
 async function mmReabrir(id){
   const t = mmLista.find(x=> x.id === id); if(!t) return;
   if(!confirm(`¿Reabrir ${id} para agregar o corregir cajas? Al terminar, vuelve a cerrarlo.`)) return;
@@ -21324,6 +21563,7 @@ $('mmsub-panel-lista').addEventListener('click', e=>{
   const ab = e.target.closest('[data-mm-abrir]'); if(ab){ mmAbrir(ab.dataset.mmAbrir); return; }
   if(e.target.closest('#btn-mm-excel')){ mmExcel(mmFiltrados(), `merma_${new Date().toISOString().slice(0, 10)}.xlsx`); return; }
   if(e.target.closest('#btn-mm-pdf')){ mmPdfGerencia(mmFiltrados(), $('mm-pdf-fotos').checked); return; }
+  if(e.target.closest('#btn-mm-reporte')){ mmRepAbrir(); return; }
   if(e.target.closest('#btn-mm-recargar')) mmCargarLista(true);
 });
 ['mm-estado-f', 'mm-tienda-f', 'mm-usuario-f', 'mm-desde', 'mm-hasta'].forEach(id=> $(id).addEventListener('change', renderMmLista));
@@ -21335,6 +21575,7 @@ $('mm-det-modal').addEventListener('click', e=>{
   if(ver && t){ rfVerFoto(ver.dataset.mmDetVer, '', mmFotosDe(t)); return; }
   const co = e.target.closest('[data-mm-det-continuar]'); if(co){ mmCerrarDetalle(); mmContinuar(co.dataset.mmDetContinuar); return; }
   const re = e.target.closest('[data-mm-det-reabrir]'); if(re){ mmReabrir(re.dataset.mmDetReabrir); return; }
+  const ca = e.target.closest('[data-mm-det-campana]'); if(ca && t){ mmCambiarCampana(t); return; }
   const xl = e.target.closest('[data-mm-det-excel]'); if(xl && t){ mmExcel([t], `merma_${t.id}.xlsx`); return; }
   const ro = e.target.closest('[data-mm-det-rotulos]'); if(ro && t){ mmRotulosPdf(t); return; }
   const im = e.target.closest('[data-mm-det-imprimir]'); if(im && t){ mmEtiquetasImprimir(t); return; }
@@ -21844,7 +22085,7 @@ function usLeer(){
 function limpiarFormularioUsuario(){
   usSel = null; usBotonEliminar();
   $('us-email').value = ''; $('us-alias').value = ''; $('us-rf-prefijo').value = ''; $('us-titulo').textContent = 'Nuevo usuario';
-  usLlenar({ rotulos:false });
+  usLlenar({ rotulos:false }); usFirmaCargar('');
   $('us-load-hint').textContent = 'Al escribir un correo ya existente, sus permisos actuales se cargan aquí para que no se sobreescriban por accidente.';
   $('us-load-hint').style.color = '';
   renderUsLista();
@@ -21875,11 +22116,50 @@ async function cargarUsuarios(){
   }
 }
 $('us-lista').addEventListener('click', e=>{ if(e.target.closest('#btn-us-reintentar')) cargarUsuarios(); });
+// ---- Firma y puesto del usuario (colección firmas/{correo}; la lee cualquiera para el reporte, solo admin la cambia) ----
+const firmasRef = db.collection('firmas');
+let usFirmaCambio = false, usFirmaVacia = true;
+function usFirmaCtx(){ return $('us-firma-cv').getContext('2d'); }
+function usFirmaMarcar(vacia){ usFirmaVacia = vacia; $('us-firma-vacia').hidden = !vacia; }
+function usFirmaLimpiar(){ const cv = $('us-firma-cv'); usFirmaCtx().clearRect(0, 0, cv.width, cv.height); usFirmaMarcar(true); }
+function usFirmaPoner(url){
+  usFirmaLimpiar(); if(!url) return Promise.resolve();
+  return new Promise(ok=>{ const im = new Image(); im.onload = ()=>{ const cv = $('us-firma-cv'), k = Math.min(cv.width / im.width, cv.height / im.height, 1);
+    const w = im.width * k, h = im.height * k; usFirmaCtx().drawImage(im, (cv.width - w) / 2, (cv.height - h) / 2, w, h); usFirmaMarcar(false); ok(); }; im.onerror = ()=> ok(); im.src = url; });
+}
+(()=>{
+  const cv = $('us-firma-cv'); let dib = false, ult = null;
+  const punto = e=>{ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e=>{ dib = true; ult = punto(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e=>{ if(!dib) return; const p = punto(e), c = usFirmaCtx();
+    c.strokeStyle = '#0d2a6b'; c.lineWidth = 2.6; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(ult[0], ult[1]); c.lineTo(p[0], p[1]); c.stroke();
+    ult = p; usFirmaCambio = true; usFirmaMarcar(false); });
+  const fin = ()=>{ dib = false; }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+})();
+$('btn-us-firma-borrar').addEventListener('click', ()=>{ usFirmaLimpiar(); usFirmaCambio = true; });
+$('btn-us-firma-subir').addEventListener('click', ()=> $('us-firma-file').click());
+$('us-firma-file').addEventListener('change', e=>{ const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  const url = URL.createObjectURL(f); usFirmaPoner(url).then(()=>{ URL.revokeObjectURL(url); usFirmaCambio = true; }); });
+async function usFirmaCargar(email){
+  $('us-puesto').value = ''; $('us-jefe').checked = false; usFirmaLimpiar(); usFirmaCambio = false;
+  if(!email) return;
+  try{ const d = await firmasRef.doc(email).get(); if(d.exists && $('us-email').value.trim() === email){ const f = d.data(); $('us-puesto').value = f.puesto || ''; $('us-jefe').checked = !!f.jefe_almacen; await usFirmaPoner(f.firma || ''); usFirmaCambio = false; } }
+  catch(err){ console.warn('No se pudo leer la firma:', err); }
+}
+// Se guarda junto con los permisos. Solo hay un Jefe de almacén: al marcarlo, se le quita a los demás.
+async function usFirmaGuardar(email, alias){
+  const datos = { email, nombre: alias || email, puesto: $('us-puesto').value.trim().toUpperCase(), jefe_almacen: $('us-jefe').checked, actualizado_por: currentUserAlias, actualizado_en: new Date().toISOString() };
+  if(usFirmaCambio) datos.firma = usFirmaVacia ? firebase.firestore.FieldValue.delete() : $('us-firma-cv').toDataURL('image/png');
+  await firmasRef.doc(email).set(datos, { merge: true });
+  if(datos.jefe_almacen){ const otros = (await firmasRef.where('jefe_almacen', '==', true).get()).docs.filter(d=> d.id !== email);
+    if(otros.length){ const b = db.batch(); otros.forEach(d=> b.update(d.ref, { jefe_almacen: false })); await b.commit(); } }
+  usFirmaCambio = false;
+}
 function usAbrir(email){
   const u = usLista.find(x=> x.id === email);
   if(!u) return;
   usSel = email; $('us-email').value = email; $('us-alias').value = u.alias || ''; $('us-titulo').textContent = u.alias || email; $('us-rf-prefijo').value = u.rf_prefijo || '';
-  usLlenar(u.permisos || {});
+  usLlenar(u.permisos || {}); usFirmaCargar(email);
   $('us-load-hint').textContent = `✓ Permisos actuales de ${email}. Cambia lo que necesites y guarda.`; $('us-load-hint').style.color = '#245C46';
   usBotonEliminar(); renderUsLista();
 }
@@ -21978,6 +22258,7 @@ $('btn-guardar-usuario').addEventListener('click', async ()=>{
     if(alias) datos.alias = alias;
     // mergeFields: los permisos se reemplazan completos (no quedan permisos viejos mezclados).
     await usuariosRef.doc(email).set(datos, { mergeFields: Object.keys(datos) });
+    await usFirmaGuardar(email, alias || (usLista.find(x=> x.id === email) || {}).alias);
     await logAccion('permisos_actualizados', {detalle:`Permisos actualizados para ${email}${alias?' ('+alias+')':''}`});
     showMsg('us-msg','ok', `Permisos guardados para ${email}.` + (prefijoAuto ? ` Prefijo de su correlativo: ${prefijoAuto} (el automático ${rfPrefijoDe(alias, email)} ya lo usa ${usadoPor(rfPrefijoDe(alias, email)).alias || usadoPor(rfPrefijoDe(alias, email)).id}); sus registros serán RF-${prefijoAuto}-00001…` : ''));
     showToast(`Permisos actualizados para ${email}.`,'ok');
