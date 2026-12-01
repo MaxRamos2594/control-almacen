@@ -55,7 +55,7 @@ function guia(nro, items){
   await listo(page);
   await page.evaluate(async ()=> usuariosRef.doc('yolanda@ejemplo.com').set({ email:'yolanda@ejemplo.com', alias:'YOLANDA', permisos:{ recepciones:true } }));
   const grupo = await page.evaluate(()=>{ const g = $('tab-recepciones').closest('.drawer-group'); return g.querySelector('.drawer-group-title').innerText + ': ' + [...g.querySelectorAll('button[data-tab]')].map(b=> b.innerText).join(', '); });
-  verificar(/PRODUCTOS E INVENTARIO: .*Saldos, Kardex, Merma, Recepciones$/i.test(grupo), `"Recepciones" en el menú: ${grupo}`);
+  verificar(/PRODUCTOS E INVENTARIO: .*Saldos, Kardex, Merma, Recepciones(, Muestras)?$/i.test(grupo), `"Recepciones" en el menú: ${grupo}`);
   await page.click('#btn-menu'); await page.click('#tab-recepciones');
 
   // 1) Leer dos guías a la vez: una recepción por guía, con cabecera y detalle.
