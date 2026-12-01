@@ -46,17 +46,23 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   await page.waitForFunction(()=> $('status-text').textContent === 'Sincronizado en vivo' && $('view-merma').classList.contains('active'), null, { timeout: 20000 });
   const recarga = await page.waitForFunction(()=> [...$('mm-tienda').options].some(o=> o.value === 'COMAS') && $('mm-fecha').value === mmHoy(), null, { timeout: 10000 }).then(()=> true, ()=> false);
   verificar(recarga, 'Al recargar la página estando en Merma, la lista de tiendas y la fecha de hoy se llenan solas');
-  // 1-2) Tienda + fecha → iniciar traslado.
+  // 1-2) Tienda + fecha + campaña → iniciar traslado (sin campaña no deja).
   await page.selectOption('#mm-tienda', 'COMAS');
+  await page.fill('#mm-campana', '');
+  await page.click('#btn-mm-iniciar');
+  const sinCamp = await page.evaluate(()=> ({ msg: $('mm-msg').textContent, form: !$('mm-form').hidden }));
+  verificar(/campaña/.test(sinCamp.msg) && !sinCamp.form, `Sin campaña no inicia el traslado: «${sinCamp.msg}»`);
+  await page.fill('#mm-campana', 'navidad  2026 ');
   await page.click('#btn-mm-iniciar');
   await page.waitForFunction(()=> !$('mm-form').hidden && $('mm-bar-corr').textContent === 'TM-00001', null, { timeout: 10000 });
   // 3) Crear caja → correlativo CM-00001.
   await page.click('#btn-mm-caja');
   await page.waitForFunction(()=> $('mm-caja-tit').textContent.includes('CM-00001') && document.activeElement.dataset.mmCampo === 'sku', null, { timeout: 10000 });
   // 4) Producto como en el registro fotográfico: SKU (autocompleta la descripción), cantidad, foto.
-  const producto = async (i, sku, cant, desc)=>{
+  const producto = async (i, sku, cant, desc, motivo = 'DAÑADO')=>{
     await page.fill(`#mm-items [data-mm-item="${i}"] [data-mm-campo="sku"]`, sku);
     if(desc) await page.fill(`#mm-items [data-mm-item="${i}"] [data-mm-campo="descripcion"]`, desc);
+    await page.click(`#mm-items [data-mm-item="${i}"] [data-mm-motivo="${motivo}"]`);
     await page.fill(`#mm-items [data-mm-item="${i}"] [data-mm-campo="cantidad"]`, String(cant));
     await page.press(`#mm-items [data-mm-item="${i}"] [data-mm-campo="cantidad"]`, 'Enter');   // Enter abre la cámara
     await page.waitForFunction(()=> !$('cam-modal').hidden, null, { timeout: 10000 });
@@ -89,7 +95,7 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   await page.waitForFunction(()=> !$('rf-aviso').hidden, null, { timeout: 5000 });
   const avisoDesc = await page.textContent('#rf-aviso-txt'); await page.click('#btn-rf-aviso-ok');
   await page.waitForFunction(()=> document.activeElement.dataset.mmCampo === 'descripcion', null, { timeout: 3000 });
-  await producto(0, 'X-9', 2, 'CAJA AZUL');
+  await producto(0, 'X-9', 2, 'CAJA AZUL', 'ROTO');
   await page.screenshot({ path: path.join(__dirname, 'salida', 'merma_nuevo.png'), fullPage: true });
   const chips = await page.evaluate(()=> [...document.querySelectorAll('#mm-cajas .mm-caja-chip')].map(b=> b.innerText.replace(/\s+/g, ' ')).join(' | '));
   const resumen = await page.textContent('#mm-resumen');
@@ -192,6 +198,57 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
     `PDF para gerencia con lo filtrado (${pdfG.nombre}): A4 vertical (${pdfGx.w}×${pdfGx.h}), resumen por traslado; con «Incluir fotos»: ${pdfGx.fotos} foto(s) (1 por código), sin total por código`);
   verificar(pdfSinX.fotos === 0 && !/\bFoto\b/.test(pdfSin.txt) && /PELOTA ROJA/.test(pdfSin.txt) && /TOTAL\s+2\s+7\s+2/.test(pdfSin.txt) && !(await page.evaluate(()=> $('mm-pdf-fotos').checked)),
     `PDF para gerencia sin marcar «Incluir fotos» (por defecto): ${pdfSinX.fotos} foto(s), sin columna Foto, con los ítems y totales`);
+  // Campaña y motivo guardados.
+  const guard = await page.evaluate(async ()=> ({ t: (await mermaTrasladosRef.doc('TM-00001').get()).data().campana, m: [...(await mermaCajasRef.doc('CM-00001').get()).data().items, ...(await mermaCajasRef.doc('CM-00002').get()).data().items].map(it=> it.sku + ':' + it.motivo).join() }));
+  verificar(guard.t === 'NAVIDAD 2026' && /P100:DAÑADO/.test(guard.m) && /X-9:ROTO/.test(guard.m), `Se guardan la campaña (${guard.t}) y el motivo de cada producto (${guard.m})`);
+
+  // Firma y puesto en Usuarios (⑤): el admin dibuja su firma, pone su puesto y se marca como Jefe de almacén.
+  await page.evaluate(()=> switchTab('usuarios'));
+  await page.waitForSelector(`#us-lista [data-us-email="${ADMIN.email}"]`, { timeout: 10000 });
+  await page.click(`#us-lista [data-us-email="${ADMIN.email}"]`);
+  await page.waitForFunction(e=> $('us-email').value === e, ADMIN.email, { timeout: 5000 });
+  await page.waitForTimeout(400);
+  await page.locator('#us-firma-cv').scrollIntoViewIfNeeded();
+  const cv = await page.locator('#us-firma-cv').boundingBox();
+  await page.mouse.move(cv.x + 30, cv.y + cv.height * 0.7); await page.mouse.down();
+  for(let k = 1; k <= 12; k++) await page.mouse.move(cv.x + 30 + k * 22, cv.y + cv.height * (0.7 - 0.4 * Math.abs(Math.sin(k / 2))), { steps: 2 });
+  await page.mouse.up();
+  await page.fill('#us-puesto', 'jefe de almacén'); await page.check('#us-jefe');
+  await page.click('#btn-guardar-usuario');
+  await page.waitForFunction(()=> /Permisos guardados/.test($('us-msg').textContent), null, { timeout: 10000 });
+  const firma = await page.evaluate(async e=>{ const d = (await firmasRef.doc(e).get()).data() || {}; return { puesto: d.puesto, jefe: d.jefe_almacen, firma: /^data:image\/png;base64,/.test(d.firma || ''), largo: (d.firma || '').length }; }, ADMIN.email);
+  verificar(firma.puesto === 'JEFE DE ALMACÉN' && firma.jefe === true && firma.firma && firma.largo < 120000, `Usuarios ⑤: firma dibujada guardada (${firma.largo} caracteres), puesto ${firma.puesto} y Jefe de almacén`);
+  // Firma de la ejecutora (YOLANDA) puesta por el admin, como supervisora.
+  await page.evaluate(()=> firmasRef.doc('yolanda@ejemplo.com').set({ email:'yolanda@ejemplo.com', nombre:'YOLANDA', puesto:'SUPERVISOR', jefe_almacen:false }));
+  await page.evaluate(()=> switchTab('merma'));
+
+  // Reporte para contabilidad: fecha + campañas del día, PDF con resumen, detalle con costos, firmas y anexo de fotos.
+  await page.evaluate(()=>{ setMmSubtab('lista'); });
+  await page.waitForFunction(()=> mmLista.some(t=> t.id === 'TM-00001'), null, { timeout: 10000 });
+  await page.click('#btn-mm-reporte');
+  const rep = await page.evaluate(()=> ({ fecha: $('mm-rep-fecha').value === mmHoy(), camps: [...document.querySelectorAll('[data-mm-rep-camp]')].map(x=> x.dataset.mmRepCamp + ':' + x.checked).join() }));
+  verificar(rep.fecha && rep.camps === 'NAVIDAD 2026:true', `El reporte se abre con la fecha de hoy y sus campañas marcadas (${rep.camps})`);
+  await page.screenshot({ path: path.join(__dirname, 'salida', 'merma_reporte_ventana.png') });
+  const pdfR = await page.evaluate(async ()=>{
+    const { jsPDF } = window.jspdf, saveOrig = jsPDF.API.save; let b64 = '', nombre = '';
+    jsPDF.API.save = function(n){ nombre = n; b64 = this.output('datauristring').split(',')[1]; };
+    try{ document.getElementById('btn-mm-rep-pdf').click(); for(let i = 0; i < 150 && !b64; i++) await new Promise(r=> setTimeout(r, 200)); } finally { jsPDF.API.save = saveOrig; }
+    const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), c=> c.charCodeAt(0)) }).promise; const txt = [], fotos = [];
+    for(let i = 1; i <= d.numPages; i++){ const pg = await d.getPage(i); txt.push((await pg.getTextContent()).items.map(x=> x.str).join(' '));
+      fotos.push((await pg.getOperatorList()).fnArray.filter(f=> f === pdfjsLib.OPS.paintImageXObject || f === pdfjsLib.OPS.paintJpegXObject).length); }
+    const pngs = [];
+    for(const i of [1, d.numPages]){ const pg = await d.getPage(i), v = pg.getViewport({ scale: 1.6 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise; pngs.push(cv.toDataURL('image/png').split(',')[1]); }
+    return { nombre, txt, fotos, pngs, paginas: d.numPages, modal: $('mm-rep-modal').hidden };
+  });
+  fs.writeFileSync(path.join(__dirname, 'salida', 'merma_reporte_p1.png'), Buffer.from(pdfR.pngs[0], 'base64'));
+  fs.writeFileSync(path.join(__dirname, 'salida', 'merma_reporte_anexo.png'), Buffer.from(pdfR.pngs[1], 'base64'));
+  const rp1 = pdfR.txt[0], todo = pdfR.txt.join(' ');
+  verificar(/^merma_\d{4}-\d{2}-\d{2}_NAVIDAD_2026\.pdf$/.test(pdfR.nombre) && /REPORTE DE MERMA/.test(rp1) && /NAVIDAD 2026/.test(rp1) && /COMAS/.test(rp1) && /TM-00001/.test(rp1) && /Resumen por motivo/.test(rp1) &&
+    /DAÑADO/.test(rp1) && /ROTO/.test(rp1) && /PELOTA ROJA/.test(rp1) && /CAJA AZUL/.test(rp1) && /S\/ 5[.,]00/.test(rp1) && /Valorizado/.test(rp1),
+    `PDF ${pdfR.nombre}: encabezado, campaña, resumen por motivo, detalle con código, descripción, motivo y costo (P100: 5 × S/ 1 = S/ 5.00)`);
+  verificar(/Firmas/.test(todo) && /EJECUTADO POR/.test(todo) && /REVISADO Y APROBADO/.test(todo) && /JEFE DE ALMACÉN/.test(todo) && /Administrador|ADMINISTRADOR/.test(todo) && /ANEXO FOTOGRÁFICO/.test(todo) && /Pág\. 1 de \d/.test(rp1) && pdfR.modal,
+    `PDF: firmas de quien ejecutó y del Jefe de almacén, anexo fotográfico y número de página (${pdfR.paginas} pág., imágenes por página: ${pdfR.fotos.join(',')})`);
+
   // Registros se abre con la fecha del día; un traslado de otra fecha solo se ve con «📅 Todas las fechas».
   await page.evaluate(async email=> mermaTrasladosRef.doc('TM-08888').set({ correlativo:'TM-08888', estado:'CERRADO', tienda:'COMAS', fecha:'2026-01-15', usuario:'Administrador', usuario_email: email, cajas: 0, bultos: 0, cajas_ids: [], fecha_creacion:'2026-01-15T10:00:00.000Z' }), ADMIN.email);
   await page.evaluate(()=>{ $('mm-desde').value = $('mm-hasta').value = ''; setMmSubtab('nuevo'); setMmSubtab('lista'); });
@@ -213,9 +270,9 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-mm-excel')]);
   const xl = path.join(__dirname, 'salida', 'merma.xlsx'); await dl.saveAs(xl);
   const wb = XLSX.readFile(xl), r1 = XLSX.utils.sheet_to_json(wb.Sheets['Traslados']), r2 = XLSX.utils.sheet_to_json(wb.Sheets['Detalle por caja']);
-  verificar(/Rótulos A4/.test(det) && /Imprimir etiquetas \(Godex\)/.test(det) && !/PDF 4×3|Configurar Godex/.test(det) && /TM-00001/.test(det) && /CERRADO/.test(det) && /COMAS/.test(det) && /Bultos \(cajas\) 2/i.test(det) && /CM-00001/.test(det) && /CM-00002/.test(det) && /P100 PELOTA ROJA 5/.test(det) && /X-9 CAJA AZUL 2/.test(det) &&
+  verificar(/Rótulos A4/.test(det) && /Imprimir etiquetas \(Godex\)/.test(det) && !/PDF 4×3|Configurar Godex/.test(det) && /TM-00001/.test(det) && /CERRADO/.test(det) && /COMAS/.test(det) && /Bultos \(cajas\) 2/i.test(det) && /CM-00001/.test(det) && /CM-00002/.test(det) && /P100 PELOTA ROJA DAÑADO 5/.test(det) && /X-9 CAJA AZUL ROTO 2/.test(det) && /Campaña 🎯 NAVIDAD 2026/i.test(det) &&
     /TM-00001 🔒 CERRADO/.test(fila) && /2 bulto\(s\)/.test(fila) && busca === 1 && nada === 0 &&
-    r1.length === 1 && r1[0]['Bultos (cajas)'] === 2 && r2.length === 2 && r2[0]['Caja'] === 'CM-00001' && r2[1]['SKU'] === 'X-9',
+    r1.length === 1 && r1[0]['Bultos (cajas)'] === 2 && r2.length === 2 && r2[0]['Caja'] === 'CM-00001' && r2[1]['SKU'] === 'X-9' && r1[0]['Campaña'] === 'NAVIDAD 2026' && r2[0]['Motivo'] === 'DAÑADO' && r2[0]['Costo total'] === 5,
     `Registros: ${fila}; detalle con las 2 cajas y sus productos; búsqueda "caja azul" → ${busca}; Excel ${r1.length} traslado y ${r2.length} filas`);
   // Imprimir directo (sin PDF): una página por etiqueta de exactamente 4 × 3 pulgadas, sin márgenes.
   const htmlEtq = await page.evaluate(()=>{ window.__sdNoImprimir = true; mmEtiquetasImprimir(mmLista.find(t=> t.id === 'TM-00001')); return $('mm-etq-frame').contentDocument.documentElement.outerHTML; });
@@ -320,7 +377,7 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   const negadoCaja = await page.evaluate(()=> mermaCajasRef.doc('CM-00001').get().then(()=> 'leyó', e=> e.code));
   await page.evaluate(()=> setMmSubtab('nuevo'));
   await page.waitForFunction(()=> [...$('mm-tienda').options].some(o=> o.value === 'COMAS'), null, { timeout: 10000 });
-  await page.selectOption('#mm-tienda', 'COMAS'); await page.click('#btn-mm-iniciar');
+  await page.selectOption('#mm-tienda', 'COMAS'); await page.fill('#mm-campana', 'NAVIDAD 2026'); await page.click('#btn-mm-iniciar');
   await page.waitForFunction(()=> $('mm-bar-corr').textContent === 'TM-00002', null, { timeout: 10000 });
   await page.click('#btn-mm-caja');
   await page.waitForFunction(()=> $('mm-caja-tit').textContent.includes('CM-00003'), null, { timeout: 10000 });

@@ -158,10 +158,17 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Firma y puesto de cada usuario (reporte de merma): todos los registrados la leen
+    // (el reporte muestra la firma de quien ejecutó y la del Jefe de almacén); solo un admin la cambia.
+    match /firmas/{email} {
+      allow read: if registered();
+      allow write: if isAdmin();
+    }
+
     // Resto de colecciones de la app: cualquier usuario registrado.
     match /{coleccion}/{id} {
       allow read, write: if registered()
-        && !(coleccion in ['usuarios', 'movimientos', 'kardex', 'participantes_maestro', 'registros_foto', 'saldos_traslados', 'saldos_cajas', 'merma_traslados', 'merma_cajas', 'recepciones']);
+        && !(coleccion in ['usuarios', 'movimientos', 'kardex', 'participantes_maestro', 'registros_foto', 'saldos_traslados', 'saldos_cajas', 'merma_traslados', 'merma_cajas', 'recepciones', 'firmas']);
     }
   }
 }
