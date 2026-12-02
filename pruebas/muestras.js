@@ -130,6 +130,58 @@ const firmar = async (page, sel)=>{
   const xl = path.join(__dirname, 'salida', 'muestras.xlsx'); await dl.saveAs(xl);
   const filas = XLSX.utils.sheet_to_json(XLSX.readFile(xl).Sheets['Muestras']);
   verificar(filas.length === 2 && filas[0]['Entregado a'] === 'JUAN PÉREZ GÓMEZ' && filas[1]['Código'] === 'X-9' && filas[1]['Cantidad'] === 2, `Excel: ${filas.length} fila(s) con persona, código y cantidad`);
+  // Devolución: primero parcial (2 de 3 P100), luego el resto (Todo); validaciones; PDF entregado vs devuelto.
+  const fotoDev = async (i)=>{ await page.click(`[data-mu-dev-camara="${i}"]`); await page.waitForFunction(()=> !$('cam-modal').hidden, null, { timeout: 10000 });
+    await page.setInputFiles('#cam-file', [png]); await page.waitForFunction(i=> muDev.items[i].fotos.length > 0 && muDev.items[i].fotos.every(f=> f.path), i, { timeout: 15000 }); await page.click('#cam-cerrar'); };
+  await page.evaluate(()=>{ muAbrir('MU-00001'); });
+  await page.click('[data-mu-det-devolver="MU-00001"]');
+  await page.waitForFunction(()=> !$('mu-dev-modal').hidden, null, { timeout: 5000 });
+  await page.fill('[data-mu-dev-cant="0"]', '5'); await page.click('#btn-mu-dev-sig');
+  const masDeLoPend = await page.textContent('#mu-dev-msg');
+  await page.fill('[data-mu-dev-cant="0"]', '2'); await page.click('#btn-mu-dev-sig');
+  const sinFotoDev = await page.textContent('#mu-dev-msg');
+  await fotoDev(0);
+  await page.fill('#mu-dev-obs', 'Caja abierta');
+  await page.screenshot({ path: path.join(__dirname, 'salida', 'muestras_devolucion.png') });
+  await page.click('#btn-mu-dev-sig');
+  await page.waitForFunction(()=> !$('mu-dev-paso2').hidden, null, { timeout: 5000 });
+  await page.click('#btn-mu-dev-ok');
+  const sinFirmaDev = await page.textContent('#mu-dev-msg');
+  await firmar(page, '#mu-dev-cv');
+  await page.click('#btn-mu-dev-ok');
+  await page.waitForFunction(()=> $('mu-dev-modal').hidden, null, { timeout: 10000 });
+  const d1 = await page.evaluate(async ()=> (await muestrasRef.doc('MU-00001').get()).data());
+  const chip1 = await page.evaluate(()=> $('mu-detalle').innerText.replace(/\s+/g, ' '));
+  verificar(/entre 0 y 3/.test(masDeLoPend) && /foto/.test(sinFotoDev) && /firma/.test(sinFirmaDev) && d1.estado_devolucion === 'PARCIAL' && d1.devuelto_total === 2 && d1.devoluciones.length === 1 && d1.devoluciones[0].items[0].sku === 'P100' && d1.devoluciones[0].items[0].fotos.length === 1 && d1.devoluciones[0].observacion === 'Caja abierta' && /^data:image\/png/.test(d1.devoluciones[0].firma_devuelve) && /PARCIAL · faltan 3/.test(chip1),
+    `Devolución parcial: no deja devolver más de lo pendiente («${masDeLoPend.trim()}»), pide foto y firma; queda PARCIAL (2 de 5, faltan 3)`);
+  // Segunda devolución: «Todo» lo pendiente.
+  await page.click('[data-mu-det-devolver="MU-00001"]');
+  await page.waitForFunction(()=> !$('mu-dev-modal').hidden && muDev.items[0].pend === 1, null, { timeout: 5000 });
+  await page.click('[data-mu-dev-todo="0"]'); await page.click('[data-mu-dev-todo="1"]');
+  await fotoDev(0); await fotoDev(1);
+  await page.click('#btn-mu-dev-sig'); await page.waitForFunction(()=> !$('mu-dev-paso2').hidden, null, { timeout: 5000 });
+  await firmar(page, '#mu-dev-cv'); await page.click('#btn-mu-dev-ok');
+  await page.waitForFunction(()=> $('mu-dev-modal').hidden, null, { timeout: 10000 });
+  const d2 = await page.evaluate(async ()=> (await muestrasRef.doc('MU-00001').get()).data());
+  const det2 = await page.evaluate(()=> ({ txt: $('mu-detalle').innerText.replace(/\s+/g, ' '), boton: !!document.querySelector('[data-mu-det-devolver]') }));
+  await (await page.$('#mu-det-modal .rf-det-caja')).screenshot({ path: path.join(__dirname, 'salida', 'muestras_detalle_devolucion.png') });
+  verificar(d2.estado_devolucion === 'TOTAL' && d2.devuelto_total === 5 && d2.devoluciones.length === 2 && /DEVUELTO TODO/.test(det2.txt) && /Devoluciones \(2\)/.test(det2.txt) && !det2.boton,
+    `Segunda devolución con «Todo»: queda DEVUELTO TODO (5 de 5), 2 devoluciones en el detalle y ya no se ofrece «Recepcionar devolución»`);
+  const pdfD = await page.evaluate(async ()=>{
+    const { jsPDF } = window.jspdf, saveOrig = jsPDF.API.save; let b64 = '', nombre = '';
+    jsPDF.API.save = function(n){ nombre = n; b64 = this.output('datauristring').split(',')[1]; };
+    try{ document.querySelector('[data-mu-det-dev-pdf]').click(); for(let i = 0; i < 100 && !b64; i++) await new Promise(r=> setTimeout(r, 200)); } finally { jsPDF.API.save = saveOrig; }
+    const d = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), c=> c.charCodeAt(0)) }).promise; let txt = '';
+    for(let i = 1; i <= d.numPages; i++) txt += (await (await d.getPage(i)).getTextContent()).items.map(x=> x.str).join(' ') + ' ';
+    const pg = await d.getPage(1), v = pg.getViewport({ scale: 1.6 }), cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise;
+    return { nombre, txt, png: cv.toDataURL('image/png').split(',')[1] };
+  });
+  fs.writeFileSync(path.join(__dirname, 'salida', 'muestras_devolucion_pdf.png'), Buffer.from(pdfD.png, 'base64'));
+  verificar(pdfD.nombre === 'muestras_devolucion_MU-00001.pdf' && /ENTREGADO VS DEVUELTO/.test(pdfD.txt) && /DEVOLUCIÓN COMPLETA/.test(pdfD.txt) && /Foto devolución/.test(pdfD.txt) && /TOTAL\s+5\s+5\s+0/.test(pdfD.txt) &&
+    /Devoluciones registradas/.test(pdfD.txt) && /Caja abierta/.test(pdfD.txt) && /DEVUELTO POR/.test(pdfD.txt) && /RECIBIDO EN ALMACÉN POR/.test(pdfD.txt) && /ENTREGADO POR/.test(pdfD.txt),
+    `PDF ${pdfD.nombre}: entregado vs devuelto por producto (total 5 / 5 / 0), las 2 devoluciones y las firmas de la entrega y de la devolución`);
+  await page.evaluate(()=> muCerrarDetalle());
+
   // Al abrir Usuarios (admin) se arma el directorio: PEDRO RÍOS (sin ficha) se agrega y EX USUARIO queda inactivo.
   await page.evaluate(()=> switchTab('usuarios'));
   await page.waitForFunction(async ()=>{ const a = (await firmasRef.doc('pedro@ejemplo.com').get()).data(), b = (await firmasRef.doc('antiguo@ejemplo.com').get()).data(); return a && a.nombre === 'PEDRO RÍOS' && b.activo === false; }, null, { timeout: 15000 });
