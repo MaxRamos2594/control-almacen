@@ -148,6 +148,9 @@
   .mm-rep-aviso{font-size:12.5px; margin:8px 0;} .mm-rep-aviso:empty{display:none;}
   .mm-rep-costos{font-size:12.5px; margin:6px 0;} .mm-rep-costos:empty{display:none;} .mm-rep-tab{width:100%; border-collapse:collapse; margin-top:6px; font-size:12px;} .mm-rep-tab th, .mm-rep-tab td{padding:3px 6px; border-bottom:1px solid var(--line); text-align:left;} .mm-rep-tab .num{text-align:right;}
   #mm-rep-costos-tab{max-height:200px; overflow:auto;}
+  .rfj-modal.mm-camp-modal{z-index:9000;}
+  .mm-camp-op{display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:left; border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:7px 10px; margin-bottom:5px; cursor:pointer; font:inherit;}
+  .mm-camp-op span{font-size:12px; color:var(--ink-soft);} .mm-camp-op.mejor{border-color:#2E9E5B; background:#f1faf4;} .mm-camp-op.sel{outline:2px solid var(--blue); background:var(--blue-bg);}
   .mm-rep-acc{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px;}
   .rf-item-grid{display:grid; grid-template-columns:minmax(240px, 1.2fr) 200px minmax(200px, 2fr); gap:10px; margin-bottom:10px;}
   .rf-cant .rf-stepper input{width:100%;}
@@ -187,6 +190,10 @@
   @keyframes sdGuiaBorde{0%,100%{box-shadow:0 0 0 0 rgba(217,48,37,.35);} 50%{box-shadow:0 0 0 5px rgba(217,48,37,.12);}}
   @keyframes sdGuiaIcono{0%,100%{transform:rotate(0);} 25%{transform:rotate(-14deg);} 75%{transform:rotate(14deg);}}
   @media (prefers-reduced-motion: reduce){ .sd-guia.falta, .sd-sin-guia, .sd-sin-guia-i, .sd-sin-guia-chip{animation:none;} }
+  /* Maestro de costos */
+  .mc-scroll{overflow:auto; max-height:70vh;} .mc-tabla{width:100%; border-collapse:collapse; font-size:13px;} .mc-tabla th{position:sticky; top:0; background:#f3f5f8; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.03em; padding:6px 8px; z-index:1;}
+  .mc-tabla td{padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:middle;} .mc-tabla .num{text-align:right; white-space:nowrap;} .mc-ult{font-size:12px;} .mc-acc{white-space:nowrap; text-align:right;}
+  .rfj-modal-caja.mc-hist-caja{width:min(760px, 100%); text-align:left;} .mc-hist-caja h3{text-align:center;}
   /* Muestras: mismo diseño que Merma */
   #view-muestras #mu-inicio input, #view-muestras #mu-items input{font-size:16px; min-height:44px; box-sizing:border-box;}
   #view-muestras #mu-items [data-mu-campo="sku"], #view-muestras #mu-items [data-mu-campo="descripcion"]{text-align:center;}
@@ -2176,6 +2183,7 @@
   <div class="drawer-group">
     <div class="drawer-group-title">Productos e inventario</div>
     <button data-tab="productos" id="tab-productos">Productos</button>
+    <button data-tab="costos" id="tab-costos">Maestro de costos</button>
     <button data-tab="inventario" id="tab-inventario">Inventario</button>
     <button data-tab="toma_inventario" id="tab-toma_inventario">Toma de Inventario</button>
     <button data-tab="regfoto" id="tab-regfoto">Registro fotográfico</button>
@@ -3947,6 +3955,16 @@
     </div>
   </div>
   <input type="file" id="mm-guia-file" accept="application/pdf,.pdf" multiple hidden>
+  <div class="rfj-modal mm-camp-modal" id="mm-camp-modal" hidden>
+    <div class="rfj-modal-caja mm-rep-caja" role="dialog" aria-modal="true" aria-labelledby="mm-camp-tit">
+      <h3 id="mm-camp-tit">🎯 Campaña del traslado</h3>
+      <p class="hint" id="mm-camp-sub" style="text-align:center; margin:0 0 8px;"></p>
+      <div id="mm-camp-sug"></div>
+      <div class="mm-rep-sub">Campaña</div>
+      <input type="text" id="mm-camp-in" class="upper" list="mm-campanas-dl" autocomplete="off" placeholder="Elige o escribe la campaña" style="width:100%; box-sizing:border-box; min-height:40px; font-size:15px;">
+      <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mm-camp-cancelar">Cancelar</button><button type="button" class="btn btn-primary" id="btn-mm-camp-ok">💾 Guardar campaña</button></div>
+    </div>
+  </div>
   <div class="rfj-modal" id="mm-rep-modal" hidden>
     <div class="rfj-modal-caja mm-rep-caja" role="dialog" aria-modal="true" aria-labelledby="mm-rep-tit">
       <h3 id="mm-rep-tit">📄 Reporte de merma para contabilidad</h3>
@@ -3966,6 +3984,38 @@
     <div class="rf-det-caja" role="dialog" aria-modal="true" aria-label="Detalle del traslado de merma">
       <div class="rf-det-barra"><button type="button" id="btn-mm-det-volver">← Volver a la lista</button><button type="button" id="btn-mm-det-cerrar" aria-label="Cerrar">✕</button></div>
       <div class="panel" id="mm-detalle"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MAESTRO DE COSTOS: costo actual de cada código (catálogo de Productos) con su historial de cambios -->
+<div class="view" id="view-costos">
+  <div class="panel" style="margin-bottom:12px;">
+    <h3>💲 Maestro de costos</h3>
+    <p class="hint" style="margin-bottom:8px;">El costo de cada código es uno solo para toda la app (Merma, Aptos, Inventario…). Cada cambio queda en el historial con fecha, hora, usuario y de dónde vino (edición, listado pegado, compra COM-…).</p>
+    <div class="rf-filtros">
+      <input type="search" id="mc-q" placeholder="Buscar código o descripción…" autocomplete="off">
+      <select id="mc-filtro" title="Filtro"><option value="">Todos los códigos</option><option value="con">Con costo</option><option value="sin">⚠ Sin costo</option><option value="hoy">Cambiados hoy</option></select>
+    </div>
+    <div class="rfa-acciones"><button type="button" class="btn btn-primary btn-sm mc-edita" id="btn-mc-pegar">📋 Pegar costos</button><button type="button" class="btn btn-ghost btn-sm mc-edita" id="btn-mc-compras">↧ Traer costos de Compras</button><button type="button" class="btn btn-ghost btn-sm" id="btn-mc-excel">⬇ Excel (costos e historial)</button></div>
+    <div class="mc-pegar" id="mc-pegar-box" hidden>
+      <p class="hint" style="margin:6px 0;">Copia de Excel dos columnas: <b>código</b> y <b>costo unitario (S/)</b>. Luego <b>Validar</b> para ver qué cambia antes de guardar.</p>
+      <textarea id="mc-txt" rows="6" style="width:100%; box-sizing:border-box; font-family:var(--mono);" placeholder="CÓDIGO&#9;COSTO&#10;P100&#9;12.50"></textarea>
+      <div class="rfa-acciones"><button type="button" class="btn btn-primary btn-sm" id="btn-mc-validar">🔍 Validar</button><button type="button" class="btn btn-ghost btn-sm" id="btn-mc-cancelar">✕ Cancelar</button></div>
+    </div>
+    <div id="mc-prev"></div>
+    <div class="msg" id="mc-msg"></div>
+  </div>
+  <div class="panel">
+    <div id="mc-res" class="hint" style="margin-bottom:6px;"></div>
+    <div class="mc-scroll"><table class="mc-tabla"><thead><tr><th>Código</th><th>Descripción</th><th class="num">Costo (S/)</th><th>Último cambio</th><th></th></tr></thead><tbody id="mc-lista"></tbody></table></div>
+    <div id="mc-pag"></div>
+  </div>
+  <div class="rfj-modal" id="mc-hist-modal" hidden>
+    <div class="rfj-modal-caja mc-hist-caja" role="dialog" aria-modal="true" aria-labelledby="mc-hist-tit">
+      <h3 id="mc-hist-tit">🕘 Historial de costos</h3>
+      <div id="mc-hist"></div>
+      <div class="mm-rep-acc"><button type="button" class="btn btn-primary" id="btn-mc-hist-cerrar">Cerrar</button></div>
     </div>
   </div>
 </div>
@@ -4156,6 +4206,7 @@
       </section>
       <section class="us-sec"><h4>③ Qué puede hacer (en todo lo que ve)</h4>
       <label class="us-extra"><input type="checkbox" id="us-eliminar"> <span><b>Editar / eliminar / bloquear registros</b> <span class="hint">(solo dentro de lo que puede ver; también pega costos y clasificación en Aptos; en Venta Online sube y quita vouchers)</span></span></label>
+      <label class="us-extra"><input type="checkbox" id="us-editar-costos"> <span><b>💲 Editar costos</b> <span class="hint">(cambiar el costo de los productos en el Maestro de costos, en Productos y en Aptos; cada cambio queda en el historial)</span></span></label>
       </section>
       <section class="us-sec"><h4>④ Permisos dentro de cada módulo</h4>
       <p class="hint" style="margin:0 0 8px;">Cada módulo con lo que puede hacer y ver ahí. Se activa cuando el módulo está marcado en ②. Si no se marca «ver de todos», cada usuario ve solo lo suyo.</p>
@@ -4431,8 +4482,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v297';
-const APP_UPDATED = '02/12/2026 15:30';
+const APP_VERSION = 'v298';
+const APP_UPDATED = '03/12/2026 10:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -4694,6 +4745,7 @@ async function loadPermisos(user){
   if($('view-merma').classList.contains('active')) mmAlEntrar();
   if($('view-recepciones').classList.contains('active')) rcAlEntrar();
   if($('view-muestras').classList.contains('active')) muAlEntrar();
+  if($('view-costos').classList.contains('active')) mcAlEntrar();
   $('login-screen').style.display='none';
   $('app-shell').style.display='block';
   if(!listenersStarted){ listenersStarted = true; startListeners(); }
@@ -4703,7 +4755,7 @@ async function loadPermisos(user){
 
 // Permisos: clave en usuarios/{correo}.permisos de cada opción del menú.
 const PERM_TAB_CLAVE = { diseno:'diseno', mov:'movimientos', pallets:'pallets', productos:'productos', inventario:'inventario', toma_inventario:'toma_inventario', regfoto:'reg_fotos', saldos:'saldos', recepciones:'recepciones',
-  kardex:'kardex', merma:'merma', muestras:'muestras', retiros:'retiros', campanas:'campanas', rotulos:'rotulos', ventaonline:'venta_online', reportes:'reportes', bitacora:'bitacora', asistente:'asistente' };
+  kardex:'kardex', merma:'merma', muestras:'muestras', costos:'costos', retiros:'retiros', campanas:'campanas', rotulos:'rotulos', ventaonline:'venta_online', reportes:'reportes', bitacora:'bitacora', asistente:'asistente' };
 // Opciones con secciones que se permiten una por una: permisos.subs[opción] = ids de las
 // secciones permitidas (sin lista = todas, como antes).
 const PERM_SUB_TABS = ['campanas', 'ventaonline', 'rotulos', 'regfoto'];
@@ -8951,6 +9003,8 @@ $('btn-guardar-producto').addEventListener('click', async ()=>{
   if(existente && !(currentPermisos.admin || currentPermisos.eliminar)){
     showMsg('pr-msg','err','Ese código ya existe. Necesitas permiso de edición/eliminación para modificarlo.'); return;
   }
+  const cambiaCosto = existente ? Math.abs((Number(existente.costo) || 0) - costo) > 1e-9 : costo > 0;
+  if(existente && cambiaCosto && !costoPuedeEditar()){ showMsg('pr-msg','err','Para cambiar el costo necesitas el permiso «Editar costos» (Usuarios). Deja el costo como estaba o pide el permiso.'); return; }
   $('btn-guardar-producto').disabled = true;
   try{
     let imagen_url = prImagenUrlActual;
@@ -8965,7 +9019,8 @@ $('btn-guardar-producto').addEventListener('click', async ()=>{
       await ref.put(prImagenFile);
       imagen_url = await ref.getDownloadURL();
     }
-    const payload = { descripcion, costo, proveedor, empaque1, empaque2, imagen_url: imagen_url || null };
+    const payload = { descripcion, proveedor, empaque1, empaque2, imagen_url: imagen_url || null };
+    if(!existente) payload.costo = 0;
     if(existente){
       payload.actualizado = firebase.firestore.FieldValue.serverTimestamp();
       await productosRef.doc(codigoADocId(codigo)).update(payload);
@@ -8974,6 +9029,8 @@ $('btn-guardar-producto').addEventListener('click', async ()=>{
       payload.creado_por = currentUserEmail;
       await productosRef.doc(codigoADocId(codigo)).set(payload);
     }
+    // El costo pasa por el Maestro de costos (queda en su historial).
+    if(cambiaCosto){ productos[codigo] = Object.assign({}, productos[codigo] || {}, payload); await costoGuardar([{ sku: codigo, descripcion, costo }], existente ? 'Edición en Productos' : 'Alta en Productos'); }
     await logAccion('producto_registrado', {pallet_codigo:codigo, detalle:`Producto ${codigo} ${existente?'actualizado':'creado'} en catálogo`});
     showMsg('pr-msg','ok', `Producto ${codigo} guardado.`);
     showToast(`Producto ${codigo} guardado en el catálogo.`,'ok');
@@ -10872,6 +10929,11 @@ $('btn-cmp-guardar').addEventListener('click', async ()=>{
     }, editando ? { editado_por: currentUserAlias, editado_en: firebase.firestore.FieldValue.serverTimestamp() }
                 : { guardado_por: currentUserAlias, guardado_en: firebase.firestore.FieldValue.serverTimestamp() }), { merge:true });
     await logAccion(editando ? 'compras_carga_editada' : 'compras_carga_guardada', {detalle:`${corr} · N° ${numero}: ${filas.length} compra(s)${editando ? ` (reemplazan ${viejas.size})` : ''}${nota ? ' · ' + nota : ''}`});
+    // El costo unitario de cada SKU pasa al Maestro de costos (con su historial).
+    proc.paso(`Guardando ${corr}… costos en el Maestro de costos`);
+    let costosAct = 0;
+    try{ costosAct = await costoGuardar(totales.filter(t=> Number(t.costo_unit) > 0).map(t=> ({ sku: t.sku || cmpSkuDe(t.correl_sku), descripcion: t.descripcion || '', costo: Number(t.costo_unit) })), `Compra ${corr} (N° ${numero})`); }
+    catch(err){ console.error(err); showToast('La compra se guardó, pero no se pudo actualizar el Maestro de costos: ' + err.message, 'err'); }
     proc.fin();
     // La cuadrícula muestra lo que quedó guardado (números convertidos, SKU en mayúsculas).
     cmpFilas = filas.map(f=> CMP_COLS.map((col, c)=>{ const v = String(f[c]||'').trim(); if(col.tipo === 'num'){ const n = cmpNumero(v); return n == null ? '' : String(n); } return col.k === 'correl_sku' ? v.toUpperCase() : v; }));
@@ -10879,7 +10941,7 @@ $('btn-cmp-guardar').addEventListener('click', async ()=>{
     if(!editando) cmpCargasPag = 0;
     renderCompras();
     showMsg('cmp-msg','ok', `¡Guardado! ${corr} — ${filas.length} compra(s), ${totales.length} SKU (N° de compra ${numero}).${descartes.length ? ` Se quitaron ${descartes.length} fila(s): ${cmpTextoDescartes(descartes)}.` : ''} Quedó bloqueada; para modificarla usa "✏️ Habilitar edición".`);
-    showToast(`Compras guardadas: ${corr}`, 'ok');
+    showToast(`Compras guardadas: ${corr}${costosAct ? ` · ${costosAct} costo(s) actualizado(s) en el Maestro de costos` : ''}`, 'ok');
     cargarListaCompras();
   }catch(err){
     console.error(err); proc.fin();
@@ -18994,7 +19056,7 @@ function renderRfAptos(){
       `<button type="button" class="btn ${soloSin ? 'btn-ghost' : 'btn-primary'} btn-sm" data-rfa-solo-sin>${soloSin ? '↩ Ver todos' : '👁 Ver solo los sin costo'}</button>`
     : `✔ Los ${esc(anFmt(todos.length))} código(s) tienen costo.` + (soloSin ? ` <button type="button" class="btn btn-ghost btn-sm" data-rfa-solo-sin>↩ Ver todos</button>` : '')) : '';
   rfaPintarKpis(G);
-  $('btn-rfa-costos').hidden = !rfaPuedeCosto(); $('btn-rfa-clasif').hidden = !rfaPuedeCosto();
+  $('btn-rfa-costos').hidden = !costoPuedeEditar(); $('btn-rfa-clasif').hidden = !rfaPuedeCosto();
   $('rfa-pag').innerHTML = G.length > RFA_POR_PAGINA ? `<div class="vo-pag"><button type="button" data-rfa-pag="-1" ${rfaPag ? '' : 'disabled'}>‹ Anterior</button><span>${esc(rfaPag * RFA_POR_PAGINA + 1)}–${esc(Math.min(G.length, (rfaPag + 1) * RFA_POR_PAGINA))} de ${esc(G.length)} · página ${esc(rfaPag + 1)} de ${esc(pags)}</span><button type="button" data-rfa-pag="1" ${rfaPag < pags - 1 ? '' : 'disabled'}>Siguiente ›</button></div>` : '';
 }
 // ---- Editar código y descripción desde Aptos ----
@@ -19005,7 +19067,7 @@ function rfaEditorHtml(g){
   if(rfaEditando !== g.sku) return `<div class="rfa-edit"><button type="button" class="btn btn-ghost btn-sm" data-rfa-editar="${esc(g.sku)}">✏ Editar código / descripción${rfaPuedeCosto() ? ' / costo / clasificación' : ''}</button></div>`;
   return `<div class="rfa-edit"><label>Código<input id="rfa-e-sku" value="${esc(g.sku)}" maxlength="60" autocomplete="off"></label>` +
     `<label class="rfa-e-desc">Descripción<input id="rfa-e-desc" value="${esc(g.descripcion)}" maxlength="200" autocomplete="off"></label>` +
-    (rfaPuedeCosto() ? `<label>Costo unit. (S/)<input id="rfa-e-costo" class="rfa-e-costo" value="${esc(g.costo == null ? '' : g.costo)}" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>` +
+    (costoPuedeEditar() ? `<label>Costo unit. (S/)<input id="rfa-e-costo" class="rfa-e-costo" value="${esc(g.costo == null ? '' : g.costo)}" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>` +
       `<label>Clasificación<select id="rfa-e-clasif"><option value="">— Sin clasificar —</option>${RFA_CLASIF.map(c=> `<option value="${esc(c)}"${g.clasif === c ? ' selected' : ''}>${esc(RFA_CLASIF_TXT[c])}</option>`).join('')}</select></label>` : '') +
     `<button type="button" class="btn btn-primary btn-sm" data-rfa-guardar="${esc(g.sku)}">💾 Guardar</button><button type="button" class="btn btn-ghost btn-sm" data-rfa-cancelar>Cancelar</button>` +
     `<span class="hint" style="width:100%;">Se cambia en ${esc(g.registros)} registro(s) (${esc(g.posiciones)} posición(es)) de esta fila. Si el código nuevo ya está en el mismo registro, se suman las cantidades.</span></div>`;
@@ -19278,22 +19340,8 @@ function rfaRevisarCostos(){
     `<p>${quedan.length ? `⚠ Después de aplicar, <b>${esc(quedan.length)}</b> código(s) de la tabla seguirán <b>sin costo</b>: ${esc(quedan.slice(0, 30).map(g=> g.sku).join(', '))}${quedan.length > 30 ? '…' : ''}` : '✔ Después de aplicar, todos los códigos de la tabla tendrán costo.'}</p>`;
   $('btn-rfa-costos-aplicar').hidden = !rfaCostosPlan.cambios.length;
 }
-// Guarda los costos en Productos: actualiza el costo si el código existe; si no, lo crea con su descripción.
-async function rfaGuardarCostos(L, origen){
-  const ts = firebase.firestore.FieldValue.serverTimestamp();
-  for(let i = 0; i < L.length; i += 400){
-    const batch = db.batch();
-    L.slice(i, i + 400).forEach(x=>{
-      const cod = rfaCodProducto(x.sku);
-      if(cod) batch.update(productosRef.doc(codigoADocId(cod)), { costo: x.costo, actualizado: ts });
-      else batch.set(productosRef.doc(codigoADocId(x.sku)), { descripcion: x.descripcion || '', costo: x.costo, proveedor: '', empaque1: null, empaque2: null, imagen_url: null, creado_en: ts, creado_por: currentUserEmail, creado_desde: 'registro_fotografico' });
-    });
-    await batch.commit();
-  }
-  // Se refleja al momento (el listener de Productos lo confirma después).
-  L.forEach(x=>{ const cod = rfaCodProducto(x.sku) || x.sku; productos[cod] = Object.assign({}, productos[cod] || { descripcion: x.descripcion || '' }, { costo: x.costo }); });
-  await logAccion('reg_foto_costos', { detalle: `${L.length} costo(s) desde ${origen}: ${L.slice(0, 40).map(x=> `${x.sku}=${x.costo}`).join(', ')}${L.length > 40 ? '…' : ''}` });
-}
+// Guarda los costos en el Maestro de costos (Productos), con su historial.
+async function rfaGuardarCostos(L, origen){ return costoGuardar(L, origen === 'edición en Aptos' ? 'Edición en Aptos' : 'Listado pegado en Aptos'); }
 async function rfaAplicarCostos(){
   if(!rfaCostosPlan || !rfaCostosPlan.cambios.length) return;
   const L = rfaCostosPlan.cambios;
@@ -21178,7 +21226,7 @@ function mmAbrir(id){
       `<button type="button" class="btn btn-ghost btn-sm" data-mm-det-excel="${esc(t.id)}">⬇ Excel</button>` +
       (mmPuedeEliminar() ? `<button type="button" class="btn btn-ghost btn-sm" data-mm-det-eliminar="${esc(t.id)}" style="color:#8A332A;">🗑 Eliminar</button>` : '') + `</div></div>` +
     `<div class="rf-det-datos"><div><span>Tienda</span><b>🏬 ${esc(t.tienda)}</b></div><div><span>Fecha</span><b>📅 ${esc(mmFechaTxt(t.fecha))}</b></div>` +
-      `<div><span>Campaña</span><b>🎯 ${esc(mmCampanaDe(t))}${dueno || mmVeTodos() ? ` <button type="button" class="btn btn-ghost btn-sm" data-mm-det-campana="${esc(t.id)}" title="Cambiar la campaña de este traslado">✏</button>` : ''}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
+      `<div><span>Campaña</span><b>🎯 ${esc(mmCampanaDe(t))}${dueno || mmVeTodos() ? ` <button type="button" class="btn btn-ghost btn-sm" data-mm-det-campana="${esc(t.id)}" title="Cambiar la campaña de este traslado (sugiere según los códigos)">✏ Cambiar</button>` : ''}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
       `<div><span>Bultos (cajas)</span><b class="mm-bultos">${esc(t.cajasLista.length)}</b></div><div><span>Unidades</span><b>${esc(anFmt(t._und))}</b></div>` +
       (t.cerrado_en ? `<div><span>Cerrado</span><b>${esc(t.cerrado_por || '')} · ${esc(rfFechaTxt(t.cerrado_en))}</b></div>` : '') + `</div>` +
     (t.cajasLista.length ? t.cajasLista.map(c=> `<div class="mm-det-caja"><b>📦 ${esc(c.id)}</b> <span class="mm-est ${c.estado === 'ABIERTA' ? 'ABIERTO' : ''}">${c.estado === 'ABIERTA' ? '✏ ABIERTA' : '🔒 CERRADA'}</span> <span class="hint">· ${esc((c.items || []).length)} producto(s) · ${esc(anFmt(c.unidades || 0))} und</span>` +
@@ -21426,40 +21474,9 @@ function mmRepFilas(L){
   return L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=>{ const cant = Number(it.cantidad) || 0, co = mmRepCosto(mmCampanaDe(t), it.sku), cu = co.cu;
     return { n: ++n, traslado: t.id, tienda: t.tienda, campana: mmCampanaDe(t), caja: c.id, sku: it.sku, desc: it.descripcion || '', motivo: it.motivo || 'SIN MOTIVO', cant, cu, fuente: co.fuente, total: Math.round(cu * cant * 100) / 100, fotos: (it.fotos || []).map(f=> f.url).filter(Boolean) }; })));
 }
-// Costo de cada código para el reporte, en este orden:
-//   1) Compras asignadas a la campaña del traslado (promedio ponderado por la cantidad validada),
-//   2) el costo del catálogo de Productos,
-//   3) la compra más reciente de ese código (de cualquier carga activa).
-// Las compras se leen al abrir el reporte o cambiar la fecha (solo los códigos de ese día).
-let mmRepCompras = { porCamp: new Map(), ultima: new Map() }, mmRepComprasClave = '';
-function mmRepCosto(campana, sku){
-  const k = claveSku(sku), c = mmRepCompras.porCamp.get(campana + '|' + k);
-  if(c) return { cu: c.cu, fuente: `Compras ${c.cargas.join(', ')}` };
-  const p = mmCosto(sku); if(p > 0) return { cu: p, fuente: 'Productos' };
-  const u = mmRepCompras.ultima.get(k); if(u) return { cu: u.cu, fuente: `Compras ${u.carga} (última)` };
-  return { cu: 0, fuente: 'Sin costo' };
-}
-async function mmRepCargarCompras(L){
-  const skus = [...new Set(L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=> String(it.sku || '').trim().toUpperCase()))).filter(Boolean))];
-  const clave = skus.join(',') + '#' + [...new Set(L.map(mmCampanaDe))].join(',');
-  if(clave === mmRepComprasClave) return;
-  const porCamp = new Map(), ultima = new Map();
-  if(skus.length){
-    const cargas = new Map((await comprasCargasRef.where('estado', '==', 'ACTIVO').get()).docs.map(d=> [d.id, d.data()]));
-    // Nombre de cada campaña cargada (CAMP-0001 → «NAVIDAD 2026»), para cruzar con la campaña del traslado.
-    let nombreCamp = new Map(); try{ nombreCamp = new Map((await esperarRegistrosCampana()).map(c=> [c.correlativo, mmNormCampana(c.campana || c.nombre)])); }catch(e){ console.warn(e); }
-    const tot = [];
-    for(let i = 0; i < skus.length; i += 10) (await comprasTotalesRef.where('sku', 'in', skus.slice(i, i + 10)).get()).docs.forEach(d=> tot.push(d.data()));
-    tot.filter(t=> cargas.has(t.carga_correlativo) && t.costo_unit != null && Number(t.costo_unit) > 0).forEach(t=>{
-      const k = claveSku(t.sku), carga = cargas.get(t.carga_correlativo), q = Number(t.cant_validada) || 0, cu = Number(t.costo_unit);
-      (carga.campanas || []).forEach(corr=>{ const nom = nombreCamp.get(corr) || mmNormCampana(corr), kk = nom + '|' + k, x = porCamp.get(kk) || { q: 0, v: 0, n: 0, s: 0, cargas: [] };
-        x.q += q; x.v += q * cu; x.n++; x.s += cu; if(!x.cargas.includes(t.carga_correlativo)) x.cargas.push(t.carga_correlativo); porCamp.set(kk, x); });
-      const u = ultima.get(k); if(!u || String(t.carga_correlativo) > String(u.carga)) ultima.set(k, { cu, carga: t.carga_correlativo });
-    });
-    porCamp.forEach(x=>{ x.cu = Math.round((x.q > 0 ? x.v / x.q : x.s / x.n) * 10000) / 10000; });
-  }
-  mmRepCompras = { porCamp, ultima }; mmRepComprasClave = clave;
-}
+// Costo de cada código para el reporte: el del Maestro de costos (Productos).
+function mmRepCosto(campana, sku){ const p = mmCosto(sku); return p > 0 ? { cu: p, fuente: 'Maestro de costos' } : { cu: 0, fuente: 'Sin costo' }; }
+async function mmRepCargarCompras(){}
 function mmRepAbrir(){
   $('mm-rep-fecha').value = $('mm-desde').value && $('mm-desde').value === $('mm-hasta').value ? $('mm-desde').value : mmHoy();
   mmRepCampanas(); $('mm-rep-modal').hidden = false;
@@ -21470,19 +21487,16 @@ function mmRepCampanas(){
   $('mm-rep-camps').innerHTML = porC.size ? [...porC.entries()].sort((a, b)=> a[0].localeCompare(b[0], 'es')).map(([k, x])=> `<label><input type="checkbox" data-mm-rep-camp="${esc(k)}" checked> <b>${esc(k)}</b><span class="hint">${esc(x.tras)} traslado(s) · ${esc(x.cajas)} caja(s)</span></label>`).join('')
     : `<p class="hint">No hay traslados de merma el ${esc(mmFechaTxt(fecha))}${mmVeTodos() ? '' : ' (solo ves los tuyos)'}.</p>`;
   mmRepAviso();
-  const L = mmRepTraslados(fecha, [...porC.keys()]);
-  $('mm-rep-costos').textContent = '⏳ Buscando los costos en Compras…';
-  mmRepCargarCompras(L).then(()=>{ if($('mm-rep-fecha').value === fecha) mmRepAviso(); }, err=>{ console.error(err); $('mm-rep-costos').textContent = '⚠ No se pudieron leer las compras: se usa el costo de Productos.'; });
 }
 function mmRepElegidas(){ return [...document.querySelectorAll('[data-mm-rep-camp]:checked')].map(x=> x.dataset.mmRepCamp); }
 function mmRepAviso(){
   const L = mmRepTraslados($('mm-rep-fecha').value, mmRepElegidas()), ab = L.filter(t=> t.estado !== 'CERRADO'), sinMot = mmRepFilas(L).filter(f=> f.motivo === 'SIN MOTIVO').length, sinCosto = mmRepFilas(L).filter(f=> !f.cu).length;
   $('mm-rep-aviso').innerHTML = [ab.length && `<div class="rfj-est pend">⚠ ${esc(ab.length)} traslado(s) todavía abierto(s): ${esc(ab.map(t=> t.id).join(', '))}. Salen igual con lo que tienen.</div>`,
-    sinMot && `<div class="rfj-est pend">⚠ ${esc(sinMot)} producto(s) sin motivo (registrados antes de este cambio).</div>`, sinCosto && `<div class="rfj-est pend">⚠ ${esc(sinCosto)} producto(s) sin costo en Compras ni en Productos: salen con S/ 0.00.</div>`].filter(Boolean).join('');
+    sinMot && `<div class="rfj-est pend">⚠ ${esc(sinMot)} producto(s) sin motivo (registrados antes de este cambio).</div>`, sinCosto && `<div class="rfj-est pend">⚠ ${esc(sinCosto)} producto(s) sin costo en el Maestro de costos: salen con S/ 0.00.</div>`].filter(Boolean).join('');
   // De dónde sale el costo de cada código (para verificarlo).
-  const F = mmRepFilas(L), porF = new Map(); F.forEach(f=>{ const k = /^Compras .*\(última\)$/.test(f.fuente) ? 'Compras (la más reciente del código)' : /^Compras/.test(f.fuente) ? 'Compras de la campaña' : f.fuente; porF.set(k, (porF.get(k) || 0) + 1); });
+  const F = mmRepFilas(L), porF = new Map(); F.forEach(f=>{ const k = f.fuente; porF.set(k, (porF.get(k) || 0) + 1); });
   $('mm-rep-costos').innerHTML = F.length ? `<b>Costos:</b> ${[...porF.entries()].map(([k, n])=> `${esc(n)} de ${esc(k)}`).join(' · ')} <button type="button" class="btn btn-ghost btn-sm" id="btn-mm-rep-ver-costos">🔍 Ver costos</button>` +
-    `<div id="mm-rep-costos-tab" hidden><table class="mm-rep-tab"><thead><tr><th>Código</th><th class="num">Costo</th><th>De dónde sale</th></tr></thead><tbody>${[...new Map(F.map(f=> [f.campana + '|' + f.sku, f])).values()].map(f=> `<tr><td><b>${esc(f.sku)}</b></td><td class="num">${esc(rfaSoles(f.cu))}</td><td>${esc(f.fuente)}</td></tr>`).join('')}</tbody></table></div>` : '';
+    `<div id="mm-rep-costos-tab" hidden><table class="mm-rep-tab"><thead><tr><th>Código</th><th class="num">Costo</th><th>De dónde sale</th></tr></thead><tbody>${[...new Map(F.map(f=> [f.campana + '|' + f.sku, f])).values()].map(f=> `<tr><td><b>${esc(f.sku)}</b></td><td class="num">${esc(rfaSoles(f.cu))}</td><td>${esc(f.fuente)}${f.cu > 0 && (productos[rfaCodProducto(f.sku)] || {}).costo_actualizado_en ? ` <span class="hint">(${esc(rfFechaTxt(productos[rfaCodProducto(f.sku)].costo_actualizado_en))} · ${esc(productos[rfaCodProducto(f.sku)].costo_origen || '')})</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
 }
 const mmImgGrandeCache = new Map();
 function mmImagenGrande(url){
@@ -21656,15 +21670,54 @@ async function mmEliminar(id){
     mmLista = mmLista.filter(x=> x.id !== id); mmCerrarDetalle(); renderMmLista(); showToast(`Traslado ${id} eliminado.`, 'ok');
   }catch(err){ console.error(err); showToast('No se pudo eliminar: ' + err.message, 'err'); }
 }
-async function mmCambiarCampana(t){
-  const v = prompt(`Campaña del traslado ${t.id} (${mmFechaTxt(t.fecha)} · ${t.tienda}):`, t.campana || ''); if(v == null) return;
-  const campana = mmNormCampana(v); if(!campana){ showToast('Escribe la campaña.', 'err'); return; }
+// Cambiar la campaña del traslado: ventana con la lista de campañas y, arriba, las sugeridas según los códigos
+// de sus cajas (campañas cuyo reparto o compras tienen esos códigos, de más a menos coincidencias).
+let mmCampT = null;
+function mmCambiarCampana(t){
+  mmCampT = t; $('mm-camp-tit').textContent = `🎯 Campaña de ${t.id}`; $('mm-camp-sub').textContent = `${mmFechaTxt(t.fecha)} · ${t.tienda} · ahora: ${mmCampanaDe(t)}`;
+  $('mm-camp-in').value = t.campana || ''; $('mm-camp-sug').innerHTML = '<p class="hint">⏳ Buscando campañas con estos códigos…</p>';
+  mmLlenarCampanas(); $('mm-camp-modal').hidden = false; $('mm-camp-in').focus();
+  mmSugerirCampanas(t).then(L=>{
+    if(mmCampT !== t) return;
+    const n = mmSkusDe(t).length;
+    $('mm-camp-sug').innerHTML = L.length ? `<div class="mm-rep-sub">Sugeridas por los ${esc(n)} código(s) del traslado</div>` + L.slice(0, 6).map((x, i)=> `<button type="button" class="mm-camp-op${i === 0 ? ' mejor' : ''}" data-mm-camp-elegir="${esc(x.nombre)}"><b>${esc(x.nombre)}</b><span>${esc(x.n)} de ${esc(n)} código(s)${x.fuentes.size ? ' · ' + esc([...x.fuentes].join(' y ')) : ''}</span></button>`).join('')
+      : `<p class="hint">Ninguna campaña cargada tiene estos códigos en su reparto ni en sus compras. Elige o escribe la campaña abajo.</p>`;
+  }, err=>{ console.error(err); $('mm-camp-sug').innerHTML = `<p class="hint">⚠ No se pudieron buscar sugerencias: ${esc(err.message)}</p>`; });
+}
+const mmSkusDe = t=> [...new Set(t.cajasLista.flatMap(c=> (c.items || []).map(it=> String(it.sku || '').trim().toUpperCase())).filter(Boolean))];
+async function mmSugerirCampanas(t){
+  const skus = mmSkusDe(t); if(!skus.length) return [];
+  const cab = await esperarRegistrosCampana().catch(()=> []), nombre = new Map(cab.filter(c=> c.estado !== 'ANULADO').map(c=> [c.correlativo, { n: mmNormCampana(c.campana || c.nombre), f: c.fecha_carga && c.fecha_carga.seconds || 0 }]));
+  const porCamp = new Map(), sumar = (corr, nomItem, sku, fuente)=>{ const c = nombre.get(corr); if(!c && nombre.size) return; const nom = c ? c.n : mmNormCampana(nomItem || corr); if(!nom) return;
+    const x = porCamp.get(nom) || { nombre: nom, skus: new Set(), fuentes: new Set(), f: c ? c.f : 0 }; x.skus.add(sku); x.fuentes.add(fuente); porCamp.set(nom, x); };
+  for(let i = 0; i < skus.length; i += 10){
+    const parte = skus.slice(i, i + 10);
+    const [rep, tot] = await Promise.all([campanaItemsRef.where('sku', 'in', parte).limit(2000).get(), comprasTotalesRef.where('sku', 'in', parte).get()]);
+    rep.docs.forEach(d=>{ const r = d.data(); sumar(r.correlativo, r.campana, String(r.sku || '').toUpperCase(), 'reparto'); });
+    const cargas = [...new Set(tot.docs.map(d=> d.data().carga_correlativo))];
+    for(let j = 0; j < cargas.length; j += 10){ (await comprasCargasRef.where(firebase.firestore.FieldPath.documentId(), 'in', cargas.slice(j, j + 10)).get()).docs.forEach(d=>{
+      const c = d.data(); if(c.estado !== 'ACTIVO') return; tot.docs.map(x=> x.data()).filter(x=> x.carga_correlativo === d.id).forEach(x=> (c.campanas || []).forEach(corr=> sumar(corr, '', String(x.sku || '').toUpperCase(), 'compras'))); }); }
+  }
+  return [...porCamp.values()].map(x=> Object.assign(x, { n: x.skus.size })).sort((a, b)=> b.n - a.n || b.f - a.f || a.nombre.localeCompare(b.nombre, 'es'));
+}
+async function mmGuardarCampana(){
+  const t = mmCampT; if(!t) return;
+  const campana = mmNormCampana($('mm-camp-in').value); if(!campana){ showToast('Elige o escribe la campaña.', 'err'); $('mm-camp-in').focus(); return; }
+  const btn = $('btn-mm-camp-ok'); btn.disabled = true;
   try{
     await mermaTrasladosRef.doc(t.id).update({ campana, actualizado_en: new Date().toISOString() });
     await logAccion('merma_campana', { detalle: `${t.id}: campaña ${t.campana || '(sin campaña)'} → ${campana}` });
-    t.campana = campana; t._txt = t._txt + ' ' + normalizarTexto(campana); mmAbrir(t.id); renderMmLista(); showToast(`Campaña de ${t.id}: ${campana}.`, 'ok');
+    t.campana = campana; t._txt = t._txt + ' ' + normalizarTexto(campana); $('mm-camp-modal').hidden = true; mmCampT = null;
+    mmAbrir(t.id); renderMmLista(); showToast(`Campaña de ${t.id}: ${campana}.`, 'ok');
   }catch(err){ console.error(err); showToast('No se pudo cambiar la campaña: ' + err.message, 'err'); }
+  finally{ btn.disabled = false; }
 }
+$('mm-camp-modal').addEventListener('click', e=>{
+  if(e.target.id === 'mm-camp-modal' || e.target.closest('#btn-mm-camp-cancelar')){ $('mm-camp-modal').hidden = true; mmCampT = null; return; }
+  const op = e.target.closest('[data-mm-camp-elegir]'); if(op){ $('mm-camp-in').value = op.dataset.mmCampElegir; document.querySelectorAll('[data-mm-camp-elegir]').forEach(b=> b.classList.toggle('sel', b === op)); return; }
+  if(e.target.closest('#btn-mm-camp-ok')) mmGuardarCampana();
+});
+$('mm-camp-in').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); mmGuardarCampana(); } });
 async function mmReabrir(id){
   const t = mmLista.find(x=> x.id === id); if(!t) return;
   if(!confirm(`¿Reabrir ${id} para agregar o corregir cajas? Al terminar, vuelve a cerrarlo.`)) return;
@@ -21700,6 +21753,147 @@ $('mm-det-modal').addEventListener('click', e=>{
   const el = e.target.closest('[data-mm-det-eliminar]'); if(el) mmEliminar(el.dataset.mmDetEliminar);
 });
 window.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !$('mm-det-modal').hidden && $('rf-lightbox').hidden && $('rf-aviso').hidden && $('cam-modal').hidden) mmCerrarDetalle(); }, true);
+
+// -------- Maestro de costos: un solo costo por código (en Productos) con historial de cada cambio --------
+// Todo cambio de costo de la app pasa por costoGuardar(): actualiza Productos (costo, cuándo, quién, de dónde)
+// y deja una fila en costos_historial (de → a, origen, usuario, fecha y hora). Lo usan este maestro, la edición
+// de Productos, los costos pegados en Aptos y las compras (cada compra guardada actualiza el costo).
+const costosHistRef = db.collection('costos_historial');
+const costoPuedeEditar = ()=> !!(currentPermisos.admin || currentPermisos.editar_costos);
+// cambios: [{ sku, costo, descripcion? }]. Solo se graban los que de verdad cambian. Devuelve cuántos cambiaron.
+async function costoGuardar(cambios, origen){
+  const ahora = new Date().toISOString(), ts = firebase.firestore.FieldValue.serverTimestamp(), vistos = new Map();
+  cambios.forEach(x=>{ const sku = String(x.sku || '').trim().toUpperCase(), costo = Math.round(Number(x.costo) * 10000) / 10000; if(sku && Number.isFinite(costo) && costo >= 0) vistos.set(sku, Object.assign({}, x, { sku, costo })); });
+  const reales = [...vistos.values()].map(x=>{ const cod = rfaCodProducto(x.sku), p = cod ? productos[cod] : null, de = p && p.costo != null && p.costo !== '' ? Number(p.costo) : null; return Object.assign(x, { cod, de }); })
+    .filter(x=> x.de == null || Math.abs(x.de - x.costo) > 1e-9);
+  const marca = { costo_actualizado_en: ahora, costo_actualizado_por: currentUserAlias, costo_origen: origen };
+  for(let i = 0; i < reales.length; i += 200){
+    const batch = db.batch();
+    reales.slice(i, i + 200).forEach(x=>{
+      const desc = x.cod ? (productos[x.cod].descripcion || x.descripcion || '') : (x.descripcion || '');
+      if(x.cod) batch.update(productosRef.doc(codigoADocId(x.cod)), Object.assign({ costo: x.costo, actualizado: ts }, marca));
+      else batch.set(productosRef.doc(codigoADocId(x.sku)), Object.assign({ descripcion: desc, costo: x.costo, proveedor: '', empaque1: null, empaque2: null, imagen_url: null, creado_en: ts, creado_por: currentUserEmail, creado_desde: origen }, marca));
+      batch.set(costosHistRef.doc(), { sku: x.cod || x.sku, descripcion: desc, de: x.de, a: x.costo, origen, por: currentUserAlias, email: currentUserEmail || '', en: ahora, timestamp: ts });
+    });
+    await batch.commit();
+  }
+  // Se refleja al momento (el listener de Productos lo confirma después).
+  reales.forEach(x=>{ const k = x.cod || x.sku; productos[k] = Object.assign({}, productos[k] || { descripcion: x.descripcion || '' }, { costo: x.costo }, marca); });
+  if(reales.length) await logAccion('costos_actualizados', { detalle: `${reales.length} costo(s) · ${origen}: ${reales.slice(0, 40).map(x=> `${x.cod || x.sku} ${x.de == null ? '—' : x.de}→${x.costo}`).join(', ')}${reales.length > 40 ? '…' : ''}` });
+  if($('view-costos') && $('view-costos').classList.contains('active')) renderMc();
+  return reales.length;
+}
+// ---- Pantalla ----
+let mcPag = 0, mcPlan = null;
+const MC_POR_PAG = 100;
+function mcAlEntrar(){ document.querySelectorAll('#view-costos .mc-edita').forEach(b=> b.hidden = !costoPuedeEditar()); renderMc(); }
+$('tab-costos').addEventListener('click', mcAlEntrar);
+function mcFiltrados(){
+  const q = normalizarTexto($('mc-q').value).split(/\s+/).filter(Boolean), f = $('mc-filtro').value, hoy = mmHoy();
+  return Object.entries(productos || {}).map(([cod, p])=> ({ cod, p, costo: p.costo == null || p.costo === '' ? null : Number(p.costo) }))
+    .filter(x=> (!f || (f === 'con' ? x.costo > 0 : f === 'sin' ? !(x.costo > 0) : !!x.p.costo_actualizado_en && new Date(x.p.costo_actualizado_en).toLocaleDateString('en-CA') === hoy))
+      && q.every(t=> normalizarTexto(x.cod + ' ' + (x.p.descripcion || '')).includes(t)))
+    .sort((a, b)=> a.cod.localeCompare(b.cod, 'es', { numeric: true }));
+}
+function renderMc(){
+  const L = mcFiltrados(), total = Object.keys(productos || {}).length, sin = Object.values(productos || {}).filter(p=> !(Number(p.costo) > 0)).length;
+  const pags = Math.max(1, Math.ceil(L.length / MC_POR_PAG)); mcPag = Math.min(mcPag, pags - 1);
+  $('mc-res').innerHTML = `<b>${esc(total)}</b> código(s) en el catálogo · <b>${esc(total - sin)}</b> con costo · <span class="${sin ? 'rfj-est pend' : ''}">${esc(sin)} sin costo</span>${L.length !== total ? ` · se muestran ${esc(L.length)} con el filtro` : ''}`;
+  const ed = costoPuedeEditar();
+  $('mc-lista').innerHTML = L.slice(mcPag * MC_POR_PAG, (mcPag + 1) * MC_POR_PAG).map(x=> `<tr><td><b>${esc(x.cod)}</b></td><td>${esc(x.p.descripcion || '')}</td>` +
+    `<td class="num">${x.costo > 0 ? `<b>${esc(Number(x.costo).toFixed(2))}</b>` : '<span class="rfj-est pend">sin costo</span>'}</td>` +
+    `<td class="mc-ult">${x.p.costo_actualizado_en ? `${esc(rfFechaTxt(x.p.costo_actualizado_en))} · ${esc(x.p.costo_actualizado_por || '')}<br><span class="hint">${esc(x.p.costo_origen || '')}</span>` : '<span class="hint">—</span>'}</td>` +
+    `<td class="mc-acc">${ed ? `<button type="button" class="btn btn-ghost btn-sm" data-mc-editar="${esc(x.cod)}" title="Cambiar el costo">✏</button>` : ''}<button type="button" class="btn btn-ghost btn-sm" data-mc-hist="${esc(x.cod)}" title="Ver el historial de costos">🕘</button></td></tr>`).join('')
+    || `<tr><td colspan="5" class="hint">${total ? 'Ningún código cumple el filtro.' : 'Aún no hay productos en el catálogo.'}</td></tr>`;
+  $('mc-pag').innerHTML = cmpPagerHtml('data-mc-pag', mcPag, L.length, MC_POR_PAG);
+}
+$('mc-q').addEventListener('input', ()=>{ mcPag = 0; renderMc(); });
+$('mc-filtro').addEventListener('change', ()=>{ mcPag = 0; renderMc(); });
+async function mcEditar(cod){
+  if(!costoPuedeEditar()) return;
+  const p = productos[cod] || {}, v = prompt(`Costo unitario (S/) de ${cod} — ${p.descripcion || ''}`, p.costo == null ? '' : String(p.costo)); if(v == null) return;
+  const costo = cmpNumero(v); if(costo == null || costo < 0){ showToast('Costo inválido.', 'err'); return; }
+  try{ const n = await costoGuardar([{ sku: cod, costo }], 'Edición en el Maestro de costos'); showToast(n ? `Costo de ${cod}: ${rfaSoles(costo)}.` : 'El costo es el mismo: no se cambió.', 'ok'); renderMc(); }
+  catch(err){ console.error(err); showToast('No se pudo guardar el costo: ' + err.message, 'err'); }
+}
+async function mcHistorial(cod){
+  $('mc-hist-tit').textContent = `🕘 Historial de costos · ${cod}`; $('mc-hist').innerHTML = '<p class="hint">⏳ Cargando…</p>'; $('mc-hist-modal').hidden = false;
+  try{
+    const L = (await costosHistRef.where('sku', '==', cod).get()).docs.map(d=> d.data()).sort((a, b)=> String(b.en).localeCompare(String(a.en)));
+    $('mc-hist').innerHTML = `<p style="margin:0 0 6px;"><b>${esc((productos[cod] || {}).descripcion || '')}</b> · costo actual <b>${esc(rfaSoles((productos[cod] || {}).costo))}</b></p>` + (L.length ? `<div class="mc-scroll" style="max-height:50vh;"><table class="mc-tabla"><thead><tr><th>Fecha y hora</th><th>Usuario</th><th class="num">De</th><th class="num">A</th><th>Origen</th></tr></thead><tbody>` +
+      L.map(h=> `<tr><td>${esc(rfFechaTxt(h.en))}</td><td>${esc(h.por || '')}</td><td class="num">${h.de == null ? '—' : esc(Number(h.de).toFixed(2))}</td><td class="num"><b>${esc(Number(h.a).toFixed(2))}</b></td><td>${esc(h.origen || '')}</td></tr>`).join('') + '</tbody></table></div>'
+      : '<p class="hint">Sin cambios registrados todavía (el historial empieza con esta versión).</p>');
+  }catch(err){ console.error(err); $('mc-hist').innerHTML = `<p class="msg err">No se pudo leer el historial: ${esc(err.message)}</p>`; }
+}
+// Pegar costos (código ⇥ costo) o traerlos de Compras: primero se muestra qué cambia y luego se guarda.
+function mcVistaPrevia(L, origen){
+  const iguales = [], cambian = [], nuevos = [];
+  L.forEach(x=>{ const cod = rfaCodProducto(x.sku), p = cod ? productos[cod] : null, de = p && Number(p.costo) > 0 ? Number(p.costo) : null;
+    if(de != null && Math.abs(de - x.costo) < 1e-9) iguales.push(x); else (de != null ? cambian : nuevos).push(Object.assign(x, { de, descripcion: (p && p.descripcion) || x.descripcion || '' })); });
+  mcPlan = { cambios: [...cambian, ...nuevos], origen };
+  const mcFilaHtml = x=> `<tr><td><b>${esc(x.sku)}</b></td><td>${esc(x.descripcion || '')}</td><td class="num">${x.de == null ? '—' : esc(x.de.toFixed(2))}</td><td class="num"><b>${esc(x.costo.toFixed(2))}</b></td>${x.carga ? `<td class="hint">${esc(x.carga)}</td>` : ''}</tr>`;
+  $('mc-prev').innerHTML = `<p><b>${esc(L.length)}</b> código(s): <b>${esc(cambian.length)}</b> cambian de costo · <b>${esc(nuevos.length)}</b> sin costo (se asigna) · ${esc(iguales.length)} igual(es)</p>` +
+    (mcPlan.cambios.length ? `<div class="mc-scroll" style="max-height:300px;"><table class="mc-tabla"><thead><tr><th>Código</th><th>Descripción</th><th class="num">Antes</th><th class="num">Nuevo</th>${L.some(x=> x.carga) ? '<th>Compra</th>' : ''}</tr></thead><tbody>${mcPlan.cambios.slice(0, 500).map(mcFilaHtml).join('')}</tbody></table></div>` +
+      `<div class="rfa-acciones"><button type="button" class="btn btn-primary btn-sm" id="btn-mc-guardar">💾 Guardar ${esc(mcPlan.cambios.length)} costo(s)</button><button type="button" class="btn btn-ghost btn-sm" id="btn-mc-descartar">✕ Descartar</button></div>` : '<p class="hint">No hay nada que cambiar.</p>');
+}
+function mcValidar(){
+  const filas = String($('mc-txt').value || '').split(/\r?\n/).map(l=> l.split(/\t|;/).map(c=> c.trim())).filter(f=> f.some(Boolean));
+  if(filas.length && !Number.isFinite(cmpNumero(filas[0][1]))) filas.shift();   // cabecera
+  const L = new Map(), malas = [];
+  filas.forEach(f=>{ const sku = String(f[0] || '').toUpperCase(), c = cmpNumero(f[1]); if(!sku) return; if(c == null || c < 0){ malas.push(sku); return; } L.set(sku, { sku, costo: c }); });
+  if(!L.size){ showMsg('mc-msg', 'err', 'Pega dos columnas de Excel: código y costo unitario.'); return; }
+  showMsg('mc-msg', malas.length ? 'err' : 'ok', malas.length ? `${malas.length} fila(s) sin costo válido: ${malas.slice(0, 20).join(', ')}` : '');
+  mcVistaPrevia([...L.values()], 'Listado pegado en el Maestro de costos');
+}
+// Último costo de compra de cada código (de las compras activas, la más reciente).
+async function mcDeCompras(){
+  showMsg('mc-msg', 'ok', '⏳ Leyendo las compras…');
+  try{
+    const cargas = new Set((await comprasCargasRef.where('estado', '==', 'ACTIVO').get()).docs.map(d=> d.id)), ult = new Map();
+    (await comprasTotalesRef.get()).docs.map(d=> d.data()).filter(t=> cargas.has(t.carga_correlativo) && Number(t.costo_unit) > 0).forEach(t=>{
+      const sku = String(t.sku || cmpSkuDe(t.correl_sku) || '').toUpperCase(); if(!sku) return; const u = ult.get(sku);
+      if(!u || String(t.carga_correlativo) > u.carga) ult.set(sku, { sku, costo: Number(t.costo_unit), descripcion: t.descripcion || '', carga: t.carga_correlativo }); });
+    showMsg('mc-msg', 'ok', `${ult.size} código(s) con costo en las compras activas.`);
+    const L = [...ult.values()]; mcVistaPrevia(L, 'Compras');
+    if(mcPlan) mcPlan.porCarga = true;
+  }catch(err){ console.error(err); showMsg('mc-msg', 'err', 'No se pudieron leer las compras: ' + err.message); }
+}
+async function mcGuardar(){
+  if(!mcPlan || !mcPlan.cambios.length || !costoPuedeEditar()) return;
+  const btn = $('btn-mc-guardar'); btn.disabled = true;
+  try{
+    let n = 0;
+    if(mcPlan.porCarga){ const g = new Map(); mcPlan.cambios.forEach(x=>{ if(!g.has(x.carga)) g.set(x.carga, []); g.get(x.carga).push(x); }); for(const [carga, L] of g) n += await costoGuardar(L, `Compra ${carga}`); }
+    else n = await costoGuardar(mcPlan.cambios, mcPlan.origen);
+    mcPlan = null; $('mc-prev').innerHTML = ''; $('mc-txt').value = ''; $('mc-pegar-box').hidden = true;
+    showMsg('mc-msg', 'ok', `✔ ${n} costo(s) guardado(s), con su historial.`); renderMc();
+  }catch(err){ console.error(err); showToast('No se pudieron guardar los costos: ' + err.message, 'err'); btn.disabled = false; }
+}
+function mcExcel(){
+  const filas = mcFiltrados().map(x=> ({ 'Código': x.cod, 'Descripción': x.p.descripcion || '', 'Costo (S/)': x.costo, 'Fecha del último cambio': rfExcelFecha(x.p.costo_actualizado_en), 'Hora': rfExcelHora(x.p.costo_actualizado_en), 'Usuario': x.p.costo_actualizado_por || '', 'Origen': x.p.costo_origen || '' }));
+  costosHistRef.orderBy('en', 'desc').limit(20000).get().then(snap=>{
+    const hist = snap.docs.map(d=> d.data()).map(h=> ({ 'Fecha': rfExcelFecha(h.en), 'Hora': rfExcelHora(h.en), 'Código': h.sku, 'Descripción': h.descripcion || '', 'Costo anterior': h.de, 'Costo nuevo': h.a, 'Origen': h.origen || '', 'Usuario': h.por || '' }));
+    const wb = XLSX.utils.book_new();
+    const w1 = XLSX.utils.json_to_sheet(filas.length ? filas : [{ 'Código': '' }]); w1['!cols'] = [16, 44, 11, 14, 9, 18, 34].map(w=> ({ wch: w })); w1['!autofilter'] = { ref: w1['!ref'] }; rfExcelFormatoFechas(w1, ['Fecha del último cambio']);
+    const w2 = XLSX.utils.json_to_sheet(hist.length ? hist : [{ 'Fecha': '' }]); w2['!cols'] = [12, 9, 16, 44, 13, 13, 34, 18].map(w=> ({ wch: w })); w2['!autofilter'] = { ref: w2['!ref'] }; rfExcelFormatoFechas(w2, ['Fecha']);
+    XLSX.utils.book_append_sheet(wb, w1, 'Costos'); XLSX.utils.book_append_sheet(wb, w2, 'Historial');
+    XLSX.writeFile(wb, `maestro_costos_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    logAccion('costos_exportado', { detalle: `Excel del maestro de costos: ${filas.length} código(s), ${hist.length} cambio(s)` });
+  }, err=>{ console.error(err); showToast('No se pudo leer el historial: ' + err.message, 'err'); });
+}
+$('view-costos').addEventListener('click', e=>{
+  const pg = e.target.closest('[data-mc-pag]'); if(pg){ mcPag = Number(pg.dataset.mcPag); renderMc(); return; }
+  const ed = e.target.closest('[data-mc-editar]'); if(ed){ mcEditar(ed.dataset.mcEditar); return; }
+  const hi = e.target.closest('[data-mc-hist]'); if(hi){ mcHistorial(hi.dataset.mcHist); return; }
+  if(e.target.closest('#btn-mc-pegar')){ $('mc-pegar-box').hidden = false; $('mc-prev').innerHTML = ''; $('mc-txt').focus(); return; }
+  if(e.target.closest('#btn-mc-cancelar')){ $('mc-pegar-box').hidden = true; $('mc-txt').value = ''; $('mc-prev').innerHTML = ''; mcPlan = null; return; }
+  if(e.target.closest('#btn-mc-validar')){ mcValidar(); return; }
+  if(e.target.closest('#btn-mc-compras')){ $('mc-pegar-box').hidden = true; mcDeCompras(); return; }
+  if(e.target.closest('#btn-mc-guardar')){ mcGuardar(); return; }
+  if(e.target.closest('#btn-mc-descartar')){ mcPlan = null; $('mc-prev').innerHTML = ''; return; }
+  if(e.target.closest('#btn-mc-excel')){ mcExcel(); return; }
+  if(e.target.id === 'mc-hist-modal' || e.target.closest('#btn-mc-hist-cerrar')) $('mc-hist-modal').hidden = true;
+});
 
 // -------- Muestras: entrega de muestras a una persona (como el registro fotográfico, sin posición) --------
 // Iniciar registro (MU-00001) con la persona que recibe → productos con SKU (buscador / escáner), descripción,
@@ -22584,7 +22778,7 @@ function usModulos(){ document.querySelectorAll('#view-usuarios .us-mod').forEac
 $('us-arbol').addEventListener('change', usModulos); $('us-admin').addEventListener('change', usModulos);
 function usLlenar(p){
   const base = Object.assign({}, p, { admin:false });
-  $('us-admin').checked = !!p.admin; $('us-eliminar').checked = !!p.eliminar; $('us-rf-todos').checked = !!p.rf_todos; $('us-rf-editar-cant').checked = !!p.rf_editar_cant; $('us-rf-modificar').checked = !!p.admin || p.rf_modificar !== false; $('us-saldos-todos').checked = !!p.saldos_todos; $('us-merma-todos').checked = !!p.merma_todos; $('us-recepciones-todas').checked = !!p.recepciones_todas;
+  $('us-admin').checked = !!p.admin; $('us-eliminar').checked = !!p.eliminar; $('us-rf-todos').checked = !!p.rf_todos; $('us-rf-editar-cant').checked = !!p.rf_editar_cant; $('us-editar-costos').checked = !!p.editar_costos; $('us-rf-modificar').checked = !!p.admin || p.rf_modificar !== false; $('us-saldos-todos').checked = !!p.saldos_todos; $('us-merma-todos').checked = !!p.merma_todos; $('us-recepciones-todas').checked = !!p.recepciones_todas;
   usRfParticipantes(p.rf_participantes || [], p.rf_tiendas || []);
   usTabs().forEach(cb=>{
     const tab = cb.dataset.usTab; cb.checked = !!p.admin || permTabPermitida(base, tab);
@@ -22595,7 +22789,7 @@ function usLlenar(p){
   usModulos();
 }
 function usLeer(){
-  const permisos = { admin: $('us-admin').checked, eliminar: $('us-eliminar').checked, rf_todos: $('us-rf-todos').checked, rf_editar_cant: $('us-rf-editar-cant').checked, rf_modificar: $('us-rf-modificar').checked, saldos_todos: $('us-saldos-todos').checked, merma_todos: $('us-merma-todos').checked, recepciones_todas: $('us-recepciones-todas').checked, vo_vouchers: false, subs: {},
+  const permisos = { admin: $('us-admin').checked, eliminar: $('us-eliminar').checked, rf_todos: $('us-rf-todos').checked, rf_editar_cant: $('us-rf-editar-cant').checked, editar_costos: $('us-editar-costos').checked, rf_modificar: $('us-rf-modificar').checked, saldos_todos: $('us-saldos-todos').checked, merma_todos: $('us-merma-todos').checked, recepciones_todas: $('us-recepciones-todas').checked, vo_vouchers: false, subs: {},
     rf_participantes: [...document.querySelectorAll('#us-rf-part [data-us-rf-part]:checked')].map(x=> x.dataset.usRfPart),
     rf_tiendas: [...document.querySelectorAll('#us-rf-tiendas [data-us-rf-tienda]:checked')].map(x=> x.dataset.usRfTienda) };
   usTabs().forEach(cb=>{
@@ -22807,7 +23001,7 @@ const ALM_COLECCIONES = { movimientos:'Bitácora / historial', kardex:'Kardex', 
   merma_auditorias:'Merma · auditorías', compras_cargas:'Compras · cargas', compras_items:'Compras · ítems', compras_totales:'Compras · totales',
   compras_campana:'Compras de campaña', compras_campana_items:'Compras de campaña · ítems', vo_comprobantes:'Venta Online · comprobantes',
   regularizaciones:'Regularizaciones', regularizacion_items:'Regularizaciones · ítems', registros_foto:'Registro fotográfico',
-  saldos_traslados:'Saldos · traslados', saldos_cajas:'Saldos · cajas', merma_traslados:'Merma · traslados', merma_cajas:'Merma · cajas', recepciones:'Recepciones', recepciones_guias:'Recepciones · guías cargadas', rf_marcas:'Registro fotográfico · marcas del layout', muestras:'Muestras', firmas:'Firmas de usuarios' };
+  saldos_traslados:'Saldos · traslados', saldos_cajas:'Saldos · cajas', merma_traslados:'Merma · traslados', merma_cajas:'Merma · cajas', recepciones:'Recepciones', recepciones_guias:'Recepciones · guías cargadas', rf_marcas:'Registro fotográfico · marcas del layout', muestras:'Muestras', firmas:'Firmas de usuarios', costos_historial:'Maestro de costos · historial' };
 let almArchivos = null, almArchivosEn = null, almBase = null, almBaseEn = null, almRefs = null, almBaseCompleta = false, almFallasLista = [];
 // Archivos que los registros dicen tener (ruta → colección y bucket), para avisar si alguno no está en el almacenamiento.
 let almEsperados = null, almFaltPag = 0;

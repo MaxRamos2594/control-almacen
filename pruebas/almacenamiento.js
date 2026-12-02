@@ -72,7 +72,7 @@ function verificar(condicion, texto){
   const base = await page.evaluate(()=>{ const f = c=> { const t = document.querySelector(`#alm-base [data-alm-col="${c}"]`); return t ? t.cells[1].innerText : '?'; };
     return { rf: f('registros_foto'), vo: f('vo_comprobantes'), prod: f('productos'), usuarios: f('usuarios'), errores: document.querySelectorAll('#alm-base .alm-error').length, filas: document.querySelectorAll('#alm-base tbody tr').length, vacias: ($('alm-vacias') || {}).textContent || '',
       total: document.querySelector('#alm-base tfoot').innerText.replace(/\s+/g, ' ') }; });
-  verificar(base.rf === '1' && base.vo === '2' && base.prod === '1' && base.usuarios === '1' && base.errores === 0 && base.filas === 6 && /^Sin documentos \(40\): .*Kardex.*Pallets.*Muestras.*Firmas de usuarios/.test(base.vacias) && /≈ [\d.]+ KB/.test(base.total),
+  verificar(base.rf === '1' && base.vo === '2' && base.prod === '1' && base.usuarios === '1' && base.errores === 0 && base.filas === 6 && /^Sin documentos \(41\): .*Kardex.*Pallets.*Muestras.*Firmas de usuarios.*Maestro de costos/.test(base.vacias) && /≈ [\d.]+ KB/.test(base.total),
     `Base de datos por colección: ${base.filas} con datos (sin errores; ${base.total}); vacías en una línea: ${base.vacias.slice(0, 60)}…`);
   const huerf = await page.evaluate(()=> ({ txt: $('alm-huerfanos').innerText.replace(/\s+/g, ' '), rutas: [...document.querySelectorAll('#alm-huerfanos [data-alm-ver]')].map(b=> b.dataset.almVer), boton: !!$('btn-alm-borrar-huerfanos') }));
   verificar(huerf.rutas.join() === 'registros_foto/RF-00002/pos_1.jpg' && !huerf.boton && /menos de 24 horas/.test(huerf.txt), `Huérfanos: ${huerf.rutas.join()} (recién subido: todavía no se ofrece borrarlo)`);
