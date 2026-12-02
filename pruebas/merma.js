@@ -30,6 +30,10 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   await page.evaluate(async ()=>{
     await participantesMaestroRef.doc('COMAS').set({ nombre:'COMAS' });
     await productosRef.doc('P100').set({ descripcion:'PELOTA ROJA', costo: 1 });
+    // Compra asignada a la campaña NAVIDAD 2026 (CAMP-0001): X-9 a S/ 2.50 (no está en Productos).
+    await campanaRegistrosRef.doc('CAMP-0001').set({ correlativo:'CAMP-0001', campana:'Navidad 2026', estado:'ACTIVO', fecha_carga: firebase.firestore.Timestamp.now() });
+    await comprasCargasRef.doc('COM-00001').set({ correlativo:'COM-00001', estado:'ACTIVO', campanas:['CAMP-0001'], filas: 1 });
+    await comprasTotalesRef.add({ carga_correlativo:'COM-00001', sku:'X-9', correl_sku:'#1 - X-9', descripcion:'CAJA AZUL', costo_unit: 2.5, cant_validada: 10 });
     await usuariosRef.doc('yolanda@ejemplo.com').set({ email:'yolanda@ejemplo.com', alias:'YOLANDA', permisos:{ merma:true } });
   });
   await page.waitForFunction(()=> !!productos['P100'], null, { timeout: 10000 });
@@ -228,6 +232,11 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   await page.click('#btn-mm-reporte');
   const rep = await page.evaluate(()=> ({ fecha: $('mm-rep-fecha').value === mmHoy(), camps: [...document.querySelectorAll('[data-mm-rep-camp]')].map(x=> x.dataset.mmRepCamp + ':' + x.checked).join() }));
   verificar(rep.fecha && rep.camps === 'NAVIDAD 2026:true', `El reporte se abre con la fecha de hoy y sus campañas marcadas (${rep.camps})`);
+  await page.waitForFunction(()=> /Costos:/.test($('mm-rep-costos').textContent), null, { timeout: 10000 });
+  await page.click('#btn-mm-rep-ver-costos');
+  const costos = await page.evaluate(()=> $('mm-rep-costos').innerText.replace(/\s+/g, ' '));
+  verificar(/1 de Compras de la campaña/.test(costos) && /1 de Productos/.test(costos) && /X-9 S\/ 2[.,]50 Compras COM-00001/.test(costos) && /P100 S\/ 1[.,]00 Productos/.test(costos),
+    `El reporte busca el costo en Compras de la campaña y luego en Productos, y muestra de dónde sale: ${costos}`);
   await page.screenshot({ path: path.join(__dirname, 'salida', 'merma_reporte_ventana.png') });
   const pdfR = await page.evaluate(async ()=>{
     const { jsPDF } = window.jspdf, saveOrig = jsPDF.API.save; let b64 = '', nombre = '';
@@ -244,7 +253,7 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   fs.writeFileSync(path.join(__dirname, 'salida', 'merma_reporte_anexo.png'), Buffer.from(pdfR.pngs[1], 'base64'));
   const rp1 = pdfR.txt[0], todo = pdfR.txt.join(' ');
   verificar(/^merma_\d{4}-\d{2}-\d{2}_NAVIDAD_2026\.pdf$/.test(pdfR.nombre) && /REPORTE DE MERMA/.test(rp1) && /CIERRE DE CAMPAÑA/.test(rp1) && !/sustento|CD VENEZUELA|Tienda\(s\)/.test(rp1) && /Origen\s+COMAS/.test(rp1) && /NAVIDAD 2026/.test(rp1) && /COMAS/.test(rp1) && /TM-00001/.test(rp1) && /Resumen por motivo/.test(rp1) &&
-    /DAÑADO/.test(rp1) && /ROTO/.test(rp1) && /PELOTA ROJA/.test(rp1) && /CAJA AZUL/.test(rp1) && /S\/ 5[.,]00/.test(rp1) && /Valorizado/.test(rp1),
+    /DAÑADO/.test(rp1) && /ROTO/.test(rp1) && /PELOTA ROJA/.test(rp1) && /CAJA AZUL/.test(rp1) && /S\/ 5[.,]00/.test(rp1) && /S\/ 2[.,]50/.test(rp1) && /S\/ 10[.,]00/.test(rp1) && /Valorizado/.test(rp1),
     `PDF ${pdfR.nombre}: encabezado, campaña, resumen por motivo, detalle con código, descripción, motivo y costo (P100: 5 × S/ 1 = S/ 5.00)`);
   verificar(/Firmas/.test(todo) && /EJECUTADO POR/.test(todo) && /REVISADO Y APROBADO/.test(todo) && /JEFE DE ALMACÉN/.test(todo) && /Administrador|ADMINISTRADOR/.test(todo) && /ANEXO FOTOGRÁFICO/.test(todo) && /Pág\. 1 de \d/.test(rp1) && pdfR.modal,
     `PDF: firmas de quien ejecutó y del Jefe de almacén, anexo fotográfico y número de página (${pdfR.paginas} pág., imágenes por página: ${pdfR.fotos.join(',')})`);
