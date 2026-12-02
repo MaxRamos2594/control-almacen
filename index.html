@@ -185,6 +185,12 @@
   @keyframes sdGuiaBorde{0%,100%{box-shadow:0 0 0 0 rgba(217,48,37,.35);} 50%{box-shadow:0 0 0 5px rgba(217,48,37,.12);}}
   @keyframes sdGuiaIcono{0%,100%{transform:rotate(0);} 25%{transform:rotate(-14deg);} 75%{transform:rotate(14deg);}}
   @media (prefers-reduced-motion: reduce){ .sd-guia.falta, .sd-sin-guia, .sd-sin-guia-i, .sd-sin-guia-chip{animation:none;} }
+  /* Muestras: mismo diseño que Merma */
+  #view-muestras #mu-inicio input, #view-muestras #mu-items input{font-size:16px; min-height:44px; box-sizing:border-box;}
+  #view-muestras #mu-items [data-mu-campo="sku"], #view-muestras #mu-items [data-mu-campo="descripcion"]{text-align:center;}
+  .mu-est{display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:1px 8px; background:#fff4d6; color:#8a5a00;} .mu-est.ENTREGADO{background:#e3f4ea; color:#1d6b3f;}
+  .rfj-modal-caja.mu-firma-caja{width:min(640px, 100%);} .mu-firma-quien{margin:0 0 8px; font-size:15px;} .mu-firma-box{max-width:none;}
+  .mu-firma-det{display:flex; flex-direction:column; align-items:center; gap:4px; margin:14px auto 0; max-width:320px; text-align:center;} .mu-firma-det img{width:100%; border-bottom:1px solid #555;}
   /* Merma: mismo diseño que Saldos */
   #view-merma #mm-inicio input, #view-merma #mm-inicio select, #view-merma #mm-items input{font-size:16px; min-height:44px; box-sizing:border-box;}
   .mm-cajas{display:flex; flex-wrap:wrap; gap:8px;} .mm-caja-chip{border:2px solid var(--line-strong); background:#fff; border-radius:10px; padding:8px 12px; text-align:left; cursor:pointer; min-width:150px;}
@@ -2175,6 +2181,7 @@
     <button data-tab="kardex" id="tab-kardex">Kardex</button>
     <button data-tab="merma" id="tab-merma">Merma</button>
     <button data-tab="recepciones" id="tab-recepciones">Recepciones</button>
+    <button data-tab="muestras" id="tab-muestras">Muestras</button>
   </div>
   <div class="drawer-group">
     <div class="drawer-group-title">Campañas</div>
@@ -3960,6 +3967,62 @@
   </div>
 </div>
 
+<!-- MUESTRAS: entrega de muestras a una persona (como el registro fotográfico, sin posición) → cargo de entrega en PDF con las dos firmas -->
+<div class="view" id="view-muestras">
+  <div class="subtabs">
+    <button class="active" id="musub-nuevo">🎁 Nueva entrega</button>
+    <button id="musub-lista">🗂 Registros</button>
+  </div>
+  <div id="musub-panel-nuevo">
+    <div class="rf-ok" id="mu-ok" hidden></div>
+    <div class="panel rf-inicio" id="mu-inicio">
+      <label class="rf-tienda-inicio">👤 Entregar a <input type="text" id="mu-persona" class="upper" list="mu-personas-dl" autocomplete="off" placeholder="Nombre completo de quien recibe"></label>
+      <datalist id="mu-personas-dl"></datalist>
+      <label class="rf-tienda-inicio">📝 Observación <input type="text" id="mu-obs" autocomplete="off" placeholder="Opcional: motivo o destino de las muestras"></label>
+      <button type="button" class="rf-iniciar" id="btn-mu-iniciar">▶ Iniciar registro</button>
+      <p class="hint">Se crea el registro (<b>MU-…</b>). Registras cada producto con su cantidad y foto (como en el registro fotográfico); al terminar, la persona firma en pantalla y sale el <b>cargo de entrega</b> en PDF.</p>
+      <div id="mu-abiertos"></div>
+    </div>
+    <div id="mu-form" hidden>
+      <div class="rf-borrador-bar"><span class="rf-chip-borrador">✏ BORRADOR</span><b id="mu-bar-corr"></b><span id="mu-bar-info"></span><span class="rf-nube" id="mu-nube"></span></div>
+      <div class="panel" style="margin-bottom:12px;">
+        <div id="mu-items"></div>
+        <button type="button" class="btn btn-ghost" id="btn-mu-add" style="width:100%; margin-top:8px;">+ Agregar producto</button>
+      </div>
+      <div class="rf-acciones"><span class="hint" id="mu-resumen"></span><button type="button" class="btn btn-ghost" id="btn-mu-descartar" style="color:#8A332A;">🗑 Descartar</button><button type="button" class="btn btn-primary" id="btn-mu-firmar">✍ Firmar entrega</button></div>
+    </div>
+    <div class="msg" id="mu-msg"></div>
+  </div>
+  <div id="musub-panel-lista" style="display:none;">
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="rf-filtros">
+        <select id="mu-estado-f" title="Estado"><option value="">Todos</option><option value="ENTREGADO">✔ Entregados</option><option value="BORRADOR">✏ Borradores</option></select>
+        <select id="mu-persona-f" title="Persona que recibe"></select><select id="mu-usuario-f" title="Usuario que entrega"></select>
+        <label>Desde <input type="date" id="mu-desde"></label><label>Hasta <input type="date" id="mu-hasta"></label><button type="button" class="btn btn-ghost btn-sm" id="btn-mu-todas-fechas" title="Quitar el filtro de fechas">📅 Todas las fechas</button>
+        <input type="search" id="mu-q" placeholder="Buscar registro, persona, código o descripción…" autocomplete="off">
+      </div>
+      <div class="rfa-acciones"><button type="button" class="btn btn-primary btn-sm" id="btn-mu-excel">⬇ Exportar a Excel</button><button type="button" class="btn btn-ghost btn-sm" id="btn-mu-recargar">↻ Actualizar</button></div>
+      <div id="mu-lista-res" class="hint" style="margin:6px 0;"></div>
+      <div id="mu-lista"></div>
+    </div>
+  </div>
+  <div class="rfj-modal" id="mu-firma-modal" hidden>
+    <div class="rfj-modal-caja mu-firma-caja" role="dialog" aria-modal="true" aria-labelledby="mu-firma-tit">
+      <h3 id="mu-firma-tit">✍ Firma de quien recibe</h3>
+      <p class="mu-firma-quien" id="mu-firma-quien"></p>
+      <div class="us-firma-box mu-firma-box"><canvas id="mu-firma-cv" width="600" height="220"></canvas><span class="us-firma-vacia" id="mu-firma-vacia">✍ Firma aquí</span></div>
+      <p class="hint" style="margin:4px 0 0;">Al confirmar, el registro queda como <b>ENTREGADO</b> y ya no se puede cambiar.</p>
+      <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mu-firma-borrar">✕ Borrar firma</button><button type="button" class="btn btn-ghost" id="btn-mu-firma-cancelar">Cancelar</button><button type="button" class="btn btn-primary" id="btn-mu-firma-ok">✔ Confirmar entrega</button></div>
+    </div>
+  </div>
+  <div class="rf-det-modal" id="mu-det-modal" hidden>
+    <div class="rf-det-caja" role="dialog" aria-modal="true" aria-label="Detalle de la entrega de muestras">
+      <div class="rf-det-barra"><button type="button" id="btn-mu-det-volver">← Volver a la lista</button><button type="button" id="btn-mu-det-cerrar" aria-label="Cerrar">✕</button></div>
+      <div class="panel" id="mu-detalle"></div>
+    </div>
+  </div>
+</div>
+
 <!-- RECEPCIONES: se lee la guía de remisión (PDF), se crea una recepción por guía y se valida producto por producto -->
 <div class="view" id="view-recepciones">
   <div class="subtabs">
@@ -4365,8 +4428,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v295';
-const APP_UPDATED = '01/12/2026 18:00';
+const APP_VERSION = 'v296';
+const APP_UPDATED = '02/12/2026 10:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -4627,6 +4690,7 @@ async function loadPermisos(user){
   if($('view-saldos').classList.contains('active')) sdAlEntrar();
   if($('view-merma').classList.contains('active')) mmAlEntrar();
   if($('view-recepciones').classList.contains('active')) rcAlEntrar();
+  if($('view-muestras').classList.contains('active')) muAlEntrar();
   $('login-screen').style.display='none';
   $('app-shell').style.display='block';
   if(!listenersStarted){ listenersStarted = true; startListeners(); }
@@ -4636,7 +4700,7 @@ async function loadPermisos(user){
 
 // Permisos: clave en usuarios/{correo}.permisos de cada opción del menú.
 const PERM_TAB_CLAVE = { diseno:'diseno', mov:'movimientos', pallets:'pallets', productos:'productos', inventario:'inventario', toma_inventario:'toma_inventario', regfoto:'reg_fotos', saldos:'saldos', recepciones:'recepciones',
-  kardex:'kardex', merma:'merma', retiros:'retiros', campanas:'campanas', rotulos:'rotulos', ventaonline:'venta_online', reportes:'reportes', bitacora:'bitacora', asistente:'asistente' };
+  kardex:'kardex', merma:'merma', muestras:'muestras', retiros:'retiros', campanas:'campanas', rotulos:'rotulos', ventaonline:'venta_online', reportes:'reportes', bitacora:'bitacora', asistente:'asistente' };
 // Opciones con secciones que se permiten una por una: permisos.subs[opción] = ids de las
 // secciones permitidas (sin lista = todas, como antes).
 const PERM_SUB_TABS = ['campanas', 'ventaonline', 'rotulos', 'regfoto'];
@@ -21589,6 +21653,413 @@ $('mm-det-modal').addEventListener('click', e=>{
 });
 window.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !$('mm-det-modal').hidden && $('rf-lightbox').hidden && $('rf-aviso').hidden && $('cam-modal').hidden) mmCerrarDetalle(); }, true);
 
+// -------- Muestras: entrega de muestras a una persona (como el registro fotográfico, sin posición) --------
+// Iniciar registro (MU-00001) con la persona que recibe → productos con SKU (buscador / escáner), descripción,
+// cantidad y al menos una foto (autoguardado) → la persona firma en pantalla → ENTREGADO y cargo de entrega en PDF
+// con la firma de quien entregó (Usuarios → ⑤ Firma y puesto) y la de quien recibió. Todos los usuarios con
+// acceso al módulo ven todas las entregas (colección muestras; fotos en muestras/).
+const muestrasRef = db.collection('muestras');
+let muReg = null, muItems = [], muFotoN = 0, muGuardarTimer = null, muGuardando = Promise.resolve(), muPendiente = false;
+let muLista = [], muLeidos = false, muSel = null, muAbrirPendiente = null;
+const muPuedeEliminar = ()=> !!(currentPermisos.admin || currentPermisos.eliminar);
+const muNorm = t=> String(t || '').trim().replace(/\s+/g, ' ').toUpperCase();
+const muNuevoItem = ()=> ({ sku:'', descripcion:'', cantidad:'', fotos:[] });
+const muVacio = it=> !it.sku.trim() && !String(it.cantidad).trim() && !String(it.descripcion || '').trim() && !it.fotos.length;
+const muCompleto = it=> it.sku.trim() && String(it.descripcion || '').trim() && Number(it.cantidad) > 0 && it.fotos.length;
+const muFaltan = it=> [!it.sku.trim() && 'sku', !(Number(it.cantidad) > 0) && 'cantidad', !String(it.descripcion || '').trim() && 'descripcion', !it.fotos.length && 'fotos'].filter(Boolean);
+const muProds = ()=> muItems.filter(it=> !muVacio(it));
+const muUnd = ()=> muProds().reduce((s, it)=> s + (Number(it.cantidad) || 0), 0);
+function setMuSubtab(name){
+  muCerrarDetalle();
+  ['nuevo', 'lista'].forEach(n=>{ $('musub-' + n).classList.toggle('active', n === name); $('musub-panel-' + n).style.display = n === name ? 'block' : 'none'; });
+  if(name === 'lista'){ muFechasHoy(); muCargarLista(); } else muPreparar();
+}
+function muFechasHoy(){ $('mu-desde').value = $('mu-hasta').value = mmHoy(); }
+$('btn-mu-todas-fechas').addEventListener('click', ()=>{ $('mu-desde').value = $('mu-hasta').value = ''; renderMuLista(); });
+$('musub-nuevo').addEventListener('click', ()=> setMuSubtab('nuevo'));
+$('musub-lista').addEventListener('click', ()=> setMuSubtab('lista'));
+$('tab-muestras').addEventListener('click', muAlEntrar);
+function muAlEntrar(){ if($('musub-panel-nuevo').style.display !== 'none') muPreparar(); else { muFechasHoy(); muCargarLista(); } }
+async function muLeer(forzar){
+  if(muLeidos && !forzar) return muLista;
+  const snap = await muestrasRef.orderBy('fecha_creacion', 'desc').limit(3000).get();
+  muLista = snap.docs.map(d=> Object.assign({ id: d.id }, d.data()));
+  muLista.forEach(r=>{ r._und = (r.items || []).reduce((s, it)=> s + (Number(it.cantidad) || 0), 0); r._txt = normalizarTexto([r.id, r.persona, r.usuario, r.estado, r.observacion, ...(r.items || []).map(it=> `${it.sku} ${it.descripcion}`)].join(' ')); });
+  muLeidos = true; return muLista;
+}
+async function muPreparar(){
+  $('mu-inicio').hidden = !!muReg; $('mu-form').hidden = !muReg;
+  if(muReg){ renderMuForm(); return; }
+  $('mu-abiertos').innerHTML = '';
+  try{ await muLeer(true); }catch(err){ console.error(err); return; }
+  $('mu-personas-dl').innerHTML = [...new Set(muLista.map(r=> muNorm(r.persona)).filter(Boolean))].sort((a, b)=> a.localeCompare(b, 'es')).map(p=> `<option value="${esc(p)}"></option>`).join('');
+  const mios = muLista.filter(r=> r.estado === 'BORRADOR' && r.usuario_email === currentUserEmail);
+  $('mu-abiertos').innerHTML = mios.length ? `<p class="hint" style="margin:10px 0 4px;">Tienes registros sin entregar:</p>` + mios.map(r=> `<button type="button" class="btn btn-ghost btn-sm" data-mu-continuar="${esc(r.id)}" style="margin:0 6px 6px 0;">✏ Continuar ${esc(r.id)} · 👤 ${esc(r.persona)} · ${esc((r.items || []).length)} producto(s)</button>`).join('') : '';
+}
+async function muIniciar(){
+  const persona = muNorm($('mu-persona').value), obs = $('mu-obs').value.trim();
+  if(!persona){ showMsg('mu-msg', 'err', 'Escribe o elige el nombre completo de la persona que recibe las muestras.'); $('mu-persona').focus(); return; }
+  $('btn-mu-iniciar').disabled = true;
+  try{
+    const id = await mmCorrelativo('muestras', 'MU'), ahora = new Date().toISOString();
+    const r = { correlativo: id, estado:'BORRADOR', persona, observacion: obs, fecha: mmHoy(), usuario: currentUserAlias, usuario_email: currentUserEmail, fecha_creacion: ahora, actualizado_en: ahora, items: [], cant_items: 0, unidades: 0 };
+    await muestrasRef.doc(id).set(r);
+    await logAccion('muestras_iniciado', { detalle: `${id} · para ${persona}` });
+    muLeidos = false; $('mu-persona').value = ''; $('mu-obs').value = '';
+    muCargarEnForm(Object.assign({ id }, r)); showMsg('mu-msg', 'ok', `Registro ${id} iniciado. Agrega los productos con su foto.`);
+    muFoco(0, 'sku');
+  }catch(err){ console.error(err); showMsg('mu-msg', 'err', 'No se pudo iniciar el registro: ' + err.message); }
+  finally{ $('btn-mu-iniciar').disabled = false; }
+}
+function muCargarEnForm(r){
+  muReg = r;
+  muItems = [...(r.items || []).map((it, i)=> ({ sku: it.sku || '', descripcion: it.descripcion || '', cantidad: String(it.cantidad || ''), fotos: (it.fotos || []).map(f=> ({ id: 'mf' + (++muFotoN), url: f.url, remoto: f.url, path: f.path, tam: f.tam, nombre: 'item' + (i + 1) })) })), muNuevoItem()];
+  $('mu-ok').hidden = true; $('mu-inicio').hidden = true; $('mu-form').hidden = false; renderMuForm(); muNube('ok');
+}
+async function muContinuar(id){
+  try{
+    const snap = await muestrasRef.doc(id).get();
+    if(!snap.exists || snap.data().estado !== 'BORRADOR'){ showToast(`${id} ya fue entregado.`, 'err'); return; }
+    setMuSubtab('nuevo'); muLimpiarForm(); muCargarEnForm(Object.assign({ id }, snap.data()));
+  }catch(err){ console.error(err); showToast('No se pudo abrir el registro: ' + err.message, 'err'); }
+}
+function muLimpiarForm(){ muItems.forEach(it=> it.fotos.forEach(f=>{ if(f.blob) URL.revokeObjectURL(f.url); })); muReg = null; muItems = []; clearTimeout(muGuardarTimer); }
+function muThumbs(fotos, i){
+  return fotos.map((f, j)=> `<div class="rf-thumb${f.subiendo ? ' subiendo' : ''}${f.error ? ' error' : ''}" data-mu-fid="${esc(f.id)}" data-mu-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt=""><button type="button" class="rf-quitar" data-mu-quitar="${esc(i)}" data-mu-j="${esc(j)}" title="Quitar foto">✕</button></div>`).join('') +
+    (fotos.length < 20 ? `<button type="button" class="rf-add-foto" data-mu-camara="${esc(i)}"><span>📷</span>${fotos.length ? 'Otra foto' : 'Tomar foto'}</button>` : '');
+}
+function renderMuForm(){
+  if(!muReg) return;
+  $('mu-bar-corr').textContent = muReg.id;
+  $('mu-bar-info').textContent = `👤 ${muReg.persona} · 📅 ${mmFechaTxt(muReg.fecha)}${muReg.observacion ? ' · 📝 ' + muReg.observacion : ''}`;
+  $('mu-items').innerHTML = muItems.map((it, i)=> `<div class="rf-item${muCompleto(it) ? ' completo' : ''}" data-mu-item="${esc(i)}"><div class="rf-item-cab"><b>${muCompleto(it) ? '✓ ' : ''}Producto ${esc(i + 1)}</b>${muItems.length > 1 && !muVacio(it) ? `<button type="button" class="rf-del" data-mu-del="${esc(i)}">✕ Quitar</button>` : ''}</div>` +
+    `<div class="rf-item-grid"><div class="rf-sku-box"><label>SKU *</label><div class="rf-sku-fila"><input type="text" class="upper${(it._faltan || []).includes('sku') ? ' rf-falta' : ''}" data-mu-campo="sku" value="${esc(it.sku)}" autocomplete="off" autocapitalize="characters" enterkeyhint="next" placeholder="Código o descripción">` +
+      `<button type="button" class="rf-scan" data-mu-scan="${esc(i)}" title="Escanear código de barras con la cámara" aria-label="Escanear código de barras">▦</button></div><div class="rf-sug" hidden></div></div>` +
+    `<div class="rf-cant"><label>Cantidad * <span class="hint">(mayor a 0)</span></label><div class="rf-stepper"><button type="button" data-mu-paso="-1" aria-label="Menos">−</button><input type="number" min="1" step="1" inputmode="numeric" enterkeyhint="go" data-mu-campo="cantidad" value="${esc(it.cantidad)}" placeholder="0" class="${(it._faltan || []).includes('cantidad') ? 'rf-falta' : ''}"><button type="button" data-mu-paso="1" aria-label="Más">+</button></div></div>` +
+    `<div class="rf-desc"><label>Descripción *</label><input type="text" data-mu-campo="descripcion" value="${esc(it.descripcion)}" placeholder="Se completa con el SKU si existe" class="${(it._faltan || []).includes('descripcion') ? 'rf-falta' : ''}"></div></div>` +
+    `<span class="rf-lbl">📷 Fotos del producto * <span class="hint">(una o varias)</span></span><div class="rf-fotos${(it._faltan || []).includes('fotos') ? ' rf-falta' : ''}">${muThumbs(it.fotos, i)}</div></div>`).join('');
+  muResumen();
+}
+function muResumen(){
+  const n = muProds().length; $('mu-resumen').textContent = `${n} producto(s) · ${anFmt(muUnd())} und`;
+  if(/\berr\b/.test($('mu-msg').className) && !muItems.some(it=> !muVacio(it) && !muCompleto(it))){ $('mu-msg').className = 'msg'; $('mu-msg').textContent = ''; }
+}
+function muFoco(i, campo){ const el = document.querySelector(`#mu-items [data-mu-item="${i}"] [data-mu-campo="${campo}"]`); if(el){ el.focus(); if(el.select) el.select(); el.scrollIntoView({ behavior:'smooth', block:'center' }); } }
+function muActualizarMarcas(i){
+  const it = muItems[i], caja = document.querySelector(`#mu-items [data-mu-item="${i}"]`); if(!it || !caja) return;
+  caja.classList.toggle('completo', !!muCompleto(it));
+  if(!it._faltan) return;
+  it._faltan = muFaltan(it).filter(f=> it._faltan.includes(f));
+  ['sku', 'cantidad', 'descripcion'].forEach(k=> caja.querySelector(`[data-mu-campo="${k}"]`).classList.toggle('rf-falta', it._faltan.includes(k)));
+  caja.querySelector('.rf-fotos').classList.toggle('rf-falta', it._faltan.includes('fotos'));
+}
+function muAvisarIncompleto(i){
+  const it = muItems[i]; it._faltan = muFaltan(it); renderMuForm();
+  showMsg('mu-msg', 'err', `Producto ${i + 1}${it.sku ? ' (' + it.sku + ')' : ''}: falta ${it._faltan.map(f=> RF_FALTA_TXT[f]).join(', ')}.`);
+  const k = it._faltan.find(f=> f !== 'fotos'); if(k) muFoco(i, k); else { const c = document.querySelector(`#mu-items [data-mu-item="${i}"]`); if(c) c.scrollIntoView({ behavior:'smooth', block:'center' }); }
+}
+function muSugerencias(inp){
+  const caja = inp.closest('.rf-sku-box').querySelector('.rf-sug'), q = normalizarTexto(inp.value);
+  if(q.length < 2){ caja.hidden = true; return; }
+  const L = [];
+  for(const [cod, p] of Object.entries(productos || {})){
+    const c = normalizarTexto(cod), d = normalizarTexto(p.descripcion || '');
+    const puntos = c === q ? 0 : c.startsWith(q) ? 1 : c.includes(q) ? 2 : d.includes(q) ? 3 : -1;
+    if(puntos >= 0) L.push([puntos, cod, p.descripcion || '']);
+    if(L.length > 400) break;
+  }
+  L.sort((a, b)=> a[0] - b[0] || a[1].localeCompare(b[1]));
+  caja.innerHTML = L.slice(0, 8).map(([, cod, d])=> `<button type="button" data-mu-sug="${esc(cod)}"><b>${esc(cod)}</b><span>${esc(d)}</span></button>`).join('');
+  caja.hidden = !L.length;
+}
+function muElegirSku(i, cod){ const it = muItems[i], p = productos[cod]; it.sku = cod; if(p && p.descripcion) it.descripcion = p.descripcion; renderMuForm(); muFoco(i, 'cantidad'); muAutoguardar(); }
+function muEscanearSku(i){
+  abrirEscaner(cod=>{
+    const it = muItems[i]; if(!it) return;
+    it.sku = cod; const p = productos[cod];
+    if(p && p.descripcion) it.descripcion = p.descripcion; else showToast(`Código ${cod} leído. No está en Productos: escribe la descripción.`, 'ok');
+    if(it._faltan) it._faltan = muFaltan(it);
+    renderMuForm(); muFoco(i, p ? 'cantidad' : 'descripcion'); muAutoguardar();
+  });
+}
+function muCamaraItem(i){
+  const it = muItems[i];
+  abrirCamara(`${muReg.id} · fotos de ${it.sku || 'producto ' + (i + 1)}`, 20 - it.fotos.length, f=>{
+    const nf = Object.assign(f, { id: 'mf' + (++muFotoN), nombre: 'item' + (i + 1), subiendo: false, error: false }); it.fotos.push(nf);
+    if(it._faltan) it._faltan = it._faltan.filter(x=> x !== 'fotos'); renderMuForm(); muSubirFoto(nf);
+  }, ()=>{
+    if(muCompleto(it) && i === muItems.length - 1){ muItems.push(muNuevoItem()); renderMuForm(); muFoco(muItems.length - 1, 'sku'); }
+    else if(!muCompleto(it) && !muVacio(it)) muAvisarIncompleto(i);
+  });
+}
+async function muSubirFoto(f){
+  f.subiendo = true; f.error = false; muMarcarFoto(f);
+  const id = muReg && muReg.id;
+  try{
+    const ref = storage.ref().child(`muestras/${id}/${f.nombre}_${Date.now()}.jpg`);
+    await ref.put(f.blob, { contentType:'image/jpeg', cacheControl:'private, max-age=31536000' });
+    f.remoto = await ref.getDownloadURL(); f.path = ref.fullPath; f.tam = f.blob.size;
+  }catch(err){ console.error(err); f.error = true; showToast('No se pudo subir una foto. Tócala para reintentar.', 'err'); }
+  f.subiendo = false; muMarcarFoto(f); muResumen(); if(muReg && muReg.id === id) muAutoguardar();
+}
+function muMarcarFoto(f){ const el = document.querySelector(`#view-muestras [data-mu-fid="${f.id}"]`); if(el){ el.classList.toggle('subiendo', !!f.subiendo); el.classList.toggle('error', !!f.error); } }
+function muBorrarArchivo(f){ if(f && f.path) storage.ref().child(f.path).delete().catch(err=> console.warn('No se pudo borrar la foto', err)); if(f && f.blob) URL.revokeObjectURL(f.url); }
+// ---- Autoguardado (como el borrador del registro fotográfico) ----
+function muNube(estado){
+  const t = { pendiente:'✎ Cambios por guardar…', guardando:'☁ Guardando…', ok:'☁ Guardado automáticamente ✓', error:'⚠ No se pudo guardar (sin conexión): se reintenta solo' }[estado] || '';
+  $('mu-nube').textContent = t; $('mu-nube').classList.toggle('error', estado === 'error');
+}
+function muAutoguardar(){ if(!muReg) return; muPendiente = true; muNube('pendiente'); clearTimeout(muGuardarTimer); muGuardarTimer = setTimeout(muGuardarAhora, 700); }
+function muDatos(){
+  const items = muProds().map(it=> ({ sku: it.sku.trim().toUpperCase(), descripcion: it.descripcion.trim(), cantidad: Number(it.cantidad) || 0, fotos: it.fotos.filter(f=> f.path).map(f=> ({ url: f.remoto, path: f.path, tam: f.tam || 0 })) }));
+  return { items, cant_items: items.length, unidades: items.reduce((s, it)=> s + it.cantidad, 0), skus: items.map(it=> it.sku), actualizado_en: new Date().toISOString() };
+}
+function muGuardarAhora(){
+  clearTimeout(muGuardarTimer);
+  if(!muPendiente || !muReg) return muGuardando;
+  muPendiente = false; const id = muReg.id, d = muDatos(); muNube('guardando');
+  muGuardando = muGuardando.then(()=> muestrasRef.doc(id).update(d)).then(()=>{ if(muReg && muReg.id === id) muNube('ok'); },
+    err=>{ console.error(err); muPendiente = true; muNube('error'); clearTimeout(muGuardarTimer); muGuardarTimer = setTimeout(muGuardarAhora, 5000); });
+  return muGuardando;
+}
+// ---- Firmar la entrega: la persona firma en pantalla y el registro queda ENTREGADO ----
+let muFirmaVacia = true;
+function muFirmaLimpiar(){ const cv = $('mu-firma-cv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); muFirmaVacia = true; $('mu-firma-vacia').hidden = false; }
+(()=>{
+  const cv = $('mu-firma-cv'); let dib = false, ult = null;
+  const punto = e=>{ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e=>{ dib = true; ult = punto(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e=>{ if(!dib) return; const p = punto(e), c = cv.getContext('2d');
+    c.strokeStyle = '#0d2a6b'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(ult[0], ult[1]); c.lineTo(p[0], p[1]); c.stroke();
+    ult = p; muFirmaVacia = false; $('mu-firma-vacia').hidden = true; });
+  const fin = ()=>{ dib = false; }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+})();
+function muFirmar(){
+  if(!muReg) return;
+  if(!muProds().length){ rfAviso('Sin productos', 'Registra al menos un producto con su foto antes de firmar la entrega.', ()=> muFoco(0, 'sku')); return; }
+  const i = muItems.findIndex(it=> !muVacio(it) && !muCompleto(it)); if(i >= 0){ muAvisarIncompleto(i); return; }
+  if(muItems.some(it=> it.fotos.some(f=> f.subiendo || !f.path))){ rfAviso('Fotos subiendo', 'Espera a que terminen de subir las fotos (o toca las que tienen error para reintentar).'); return; }
+  $('mu-firma-quien').innerHTML = `Recibe: <b>${esc(muReg.persona)}</b><br><span class="hint">${esc(muReg.id)} · ${esc(muProds().length)} producto(s) · ${esc(anFmt(muUnd()))} und</span>`;
+  muFirmaLimpiar(); $('mu-firma-modal').hidden = false;
+}
+async function muConfirmar(){
+  if(muFirmaVacia){ showToast('Falta la firma de quien recibe.', 'err'); return; }
+  const btn = $('btn-mu-firma-ok'); btn.disabled = true;
+  try{
+    muPendiente = true; await muGuardarAhora();
+    const r = muReg, ahora = new Date().toISOString(), firma = $('mu-firma-cv').toDataURL('image/png'), d = muDatos();
+    const cambios = Object.assign(d, { estado:'ENTREGADO', firma_recibe: firma, entregado_en: ahora, entregado_por: currentUserAlias, entregado_por_email: currentUserEmail });
+    await muestrasRef.doc(r.id).update(cambios);
+    await logAccion('muestras_entregado', { detalle: `${r.id} · para ${r.persona} · ${d.cant_items} producto(s), ${d.unidades} und` });
+    const hecho = Object.assign({}, r, cambios);
+    $('mu-firma-modal').hidden = true; muLimpiarForm(); muLeidos = false;
+    $('mu-ok').innerHTML = `<div class="mm-bultos">✔ ${esc(r.id)} entregado</div><span>👤 ${esc(r.persona)} · ${esc(d.cant_items)} producto(s) · ${esc(anFmt(d.unidades))} und</span>` +
+      `<div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;"><button type="button" class="btn btn-primary btn-sm" data-mu-cargo="${esc(r.id)}">📄 Cargo de entrega (PDF)</button><button type="button" class="btn btn-ghost btn-sm" data-mu-ver-reg="${esc(r.id)}">🗂 Ver en Registros</button></div>`;
+    muUltimo = hecho; $('mu-ok').hidden = false; showMsg('mu-msg', 'ok', ''); muPreparar();
+  }catch(err){ console.error(err); showToast('No se pudo confirmar la entrega: ' + err.message, 'err'); }
+  finally{ btn.disabled = false; }
+}
+let muUltimo = null;
+async function muDescartar(){
+  if(!muReg) return;
+  if(!confirm(`¿Descartar el registro ${muReg.id} con sus ${muProds().length} producto(s) y fotos? No se puede deshacer.`)) return;
+  try{
+    const r = muReg, paths = muItems.flatMap(it=> it.fotos.map(f=> f.path)).filter(Boolean);
+    clearTimeout(muGuardarTimer); muPendiente = false; await muGuardando;
+    await muestrasRef.doc(r.id).delete(); await Promise.allSettled(paths.map(p=> storage.ref().child(p).delete()));
+    await logAccion('muestras_descartado', { detalle: `${r.id} · para ${r.persona}` });
+    muLimpiarForm(); muLeidos = false; showMsg('mu-msg', 'ok', `Registro ${r.id} descartado.`); muPreparar();
+  }catch(err){ console.error(err); showToast('No se pudo descartar: ' + err.message, 'err'); }
+}
+$('btn-mu-iniciar').addEventListener('click', muIniciar);
+$('mu-persona').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); $('mu-obs').focus(); } });
+$('mu-obs').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); muIniciar(); } });
+$('btn-mu-firmar').addEventListener('click', muFirmar);
+$('btn-mu-descartar').addEventListener('click', muDescartar);
+$('btn-mu-firma-borrar').addEventListener('click', muFirmaLimpiar);
+$('btn-mu-firma-cancelar').addEventListener('click', ()=>{ $('mu-firma-modal').hidden = true; });
+$('btn-mu-firma-ok').addEventListener('click', muConfirmar);
+$('mu-abiertos').addEventListener('click', e=>{ const b = e.target.closest('[data-mu-continuar]'); if(b) muContinuar(b.dataset.muContinuar); });
+$('btn-mu-add').addEventListener('click', ()=>{
+  const i = muItems.findIndex(it=> !muVacio(it) && !muCompleto(it)); if(i >= 0){ muAvisarIncompleto(i); return; }
+  const u = muItems.length - 1;
+  if(u >= 0 && muVacio(muItems[u])){ rfAviso(`Registra el producto ${u + 1}`, `Antes de agregar uno nuevo, registra el producto ${u + 1}: SKU, cantidad, descripción y al menos una foto.`, ()=> muFoco(u, 'sku')); return; }
+  muItems.push(muNuevoItem()); renderMuForm(); muFoco(muItems.length - 1, 'sku');
+});
+$('mu-items').addEventListener('input', e=>{
+  const campo = e.target.dataset.muCampo; if(!campo) return;
+  const i = Number(e.target.closest('[data-mu-item]').dataset.muItem), it = muItems[i];
+  it[campo] = campo === 'sku' ? e.target.value.toUpperCase() : e.target.value;
+  if(campo === 'sku'){
+    const p = productos[it.sku.trim()];
+    if(p && p.descripcion){ it.descripcion = p.descripcion; e.target.closest('.rf-item').querySelector('[data-mu-campo="descripcion"]').value = p.descripcion; }
+    muSugerencias(e.target);
+  }
+  muActualizarMarcas(i); muResumen(); muAutoguardar();
+});
+$('mu-items').addEventListener('keydown', e=>{
+  const campo = e.target.dataset.muCampo; if(!campo || e.key !== 'Enter') return;
+  e.preventDefault();
+  const i = Number(e.target.closest('[data-mu-item]').dataset.muItem), it = muItems[i];
+  if(campo === 'sku'){ const primera = e.target.closest('.rf-sku-box').querySelector('[data-mu-sug]'); if(primera && !productos[it.sku.trim()]) muElegirSku(i, primera.dataset.muSug); else if(it.sku.trim()){ e.target.closest('.rf-sku-box').querySelector('.rf-sug').hidden = true; muFoco(i, 'cantidad'); } }
+  else if(campo === 'cantidad'){ if(!(Number(it.cantidad) > 0)){ it._faltan = ['cantidad']; muActualizarMarcas(i); showMsg('mu-msg', 'err', `Producto ${i + 1}: la cantidad debe ser mayor a 0.`); return; } e.target.blur(); if(!it.fotos.length) muCamaraItem(i); }
+  else if(campo === 'descripcion') muFoco(i, 'cantidad');
+});
+$('mu-items').addEventListener('focusout', e=>{ if(e.target.dataset.muCampo === 'sku') setTimeout(()=>{ const c = e.target.closest('.rf-sku-box') && e.target.closest('.rf-sku-box').querySelector('.rf-sug'); if(c) c.hidden = true; }, 200); });
+$('musub-panel-nuevo').addEventListener('click', e=>{
+  const reg = e.target.closest('[data-mu-ver-reg]'); if(reg){ muAbrirPendiente = reg.dataset.muVerReg; setMuSubtab('lista'); return; }
+  const cg = e.target.closest('[data-mu-cargo]'); if(cg && muUltimo && muUltimo.id === cg.dataset.muCargo){ muCargoPdf(muUltimo); return; }
+  if(!muReg) return;
+  const cam = e.target.closest('[data-mu-camara]'), qui = e.target.closest('[data-mu-quitar]'), del = e.target.closest('[data-mu-del]'), ver = e.target.closest('[data-mu-ver]');
+  const sug = e.target.closest('[data-mu-sug]'), paso = e.target.closest('[data-mu-paso]'), scan = e.target.closest('[data-mu-scan]');
+  if(scan) muEscanearSku(Number(scan.dataset.muScan));
+  else if(sug) muElegirSku(Number(sug.closest('[data-mu-item]').dataset.muItem), sug.dataset.muSug);
+  else if(paso){
+    const i = Number(paso.closest('[data-mu-item]').dataset.muItem), it = muItems[i];
+    it.cantidad = String(Math.max(1, (Number(it.cantidad) || 0) + Number(paso.dataset.muPaso)));
+    paso.parentElement.querySelector('input').value = it.cantidad; muActualizarMarcas(i); muResumen(); muAutoguardar();
+  }else if(cam) muCamaraItem(Number(cam.dataset.muCamara));
+  else if(qui){ e.stopPropagation(); const [f] = muItems[Number(qui.dataset.muQuitar)].fotos.splice(Number(qui.dataset.muJ), 1); muBorrarArchivo(f); renderMuForm(); muAutoguardar(); }
+  else if(del){ const i = Number(del.dataset.muDel); muItems[i].fotos.forEach(muBorrarArchivo); muItems.splice(i, 1); if(!muItems.length) muItems.push(muNuevoItem()); renderMuForm(); muAutoguardar(); }
+  else if(ver && ver.classList.contains('error')){ const f = muItems.flatMap(it=> it.fotos).find(x=> x.id === ver.dataset.muFid); if(f) muSubirFoto(f); }
+  else if(ver){ const L = muItems.flatMap(it=> it.fotos.map((f, j)=> ({ url: f.url, pie: `${muReg.id} · ${it.sku} (foto ${j + 1})` }))); rfVerFoto(ver.dataset.muVer, '', L); }
+});
+// ---- Registros ----
+async function muCargarLista(forzar){
+  $('mu-lista').innerHTML = '<div class="hint">⏳ Cargando entregas…</div>';
+  try{ await muLeer(forzar !== false); }catch(err){ console.error(err); $('mu-lista').innerHTML = `<div class="hint">⚠ No se pudieron leer las entregas: ${esc(err.message)}</div>`; return; }
+  const personas = [...new Set(muLista.map(r=> r.persona).filter(Boolean))].sort((a, b)=> a.localeCompare(b, 'es')), usuarios = [...new Map(muLista.map(r=> [r.usuario_email, r.usuario || r.usuario_email])).entries()];
+  const vp = $('mu-persona-f').value, vu = $('mu-usuario-f').value;
+  $('mu-persona-f').innerHTML = '<option value="">👤 Todas las personas</option>' + personas.map(x=> `<option value="${esc(x)}">${esc(x)}</option>`).join(''); $('mu-persona-f').value = personas.includes(vp) ? vp : '';
+  $('mu-usuario-f').innerHTML = '<option value="">🧑‍💼 Todos los usuarios</option>' + usuarios.map(([e, a])=> `<option value="${esc(e)}">${esc(a)}</option>`).join(''); $('mu-usuario-f').value = usuarios.some(([e])=> e === vu) ? vu : '';
+  renderMuLista();
+  if(muAbrirPendiente){ const id = muAbrirPendiente; muAbrirPendiente = null; muAbrir(id); }
+}
+function muFiltrados(){
+  const est = $('mu-estado-f').value, pe = $('mu-persona-f').value, us = $('mu-usuario-f').value, d = $('mu-desde').value, h = $('mu-hasta').value;
+  const q = normalizarTexto($('mu-q').value).split(/\s+/).filter(Boolean);
+  return muLista.filter(r=> (!est || r.estado === est) && (!pe || r.persona === pe) && (!us || r.usuario_email === us) && (!d || r.fecha >= d) && (!h || r.fecha <= h) && q.every(p=> r._txt.includes(p)));
+}
+function renderMuLista(){
+  const L = muFiltrados();
+  $('mu-lista-res').textContent = `${L.length} entrega(s) · ${L.reduce((s, r)=> s + (r.items || []).length, 0)} producto(s) · ${anFmt(L.reduce((s, r)=> s + r._und, 0))} und`;
+  $('mu-lista').innerHTML = L.length ? L.slice(0, 300).map(r=> `<div class="mm-fila-c"><button type="button" class="mm-fila" data-mu-abrir="${esc(r.id)}"><span><span class="t">${esc(r.id)}</span> <span class="mu-est ${esc(r.estado)}">${r.estado === 'ENTREGADO' ? '✔ ENTREGADO' : '✏ BORRADOR'}</span><br>` +
+      `<span class="hint">👤 ${esc(r.persona)} · 📅 ${esc(mmFechaTxt(r.fecha))} · entrega ${esc(r.usuario || '')}</span></span><span style="text-align:right;"><b>${esc((r.items || []).length)} producto(s)</b><br><span class="hint">${esc(anFmt(r._und))} und</span></span></button></div>`).join('') +
+      (L.length > 300 ? `<p class="hint">Se muestran 300 de ${esc(L.length)}: usa los filtros.</p>` : '')
+    : `<div class="hint">${muLista.length ? 'Ninguna entrega cumple los filtros.' : 'Aún no hay entregas de muestras.'}</div>`;
+}
+function muAbrir(id){
+  const r = muLista.find(x=> x.id === id); if(!r) return;
+  muSel = id;
+  const dueno = r.usuario_email === currentUserEmail;
+  $('mu-detalle').innerHTML = `<div class="rf-det-cab"><div><span class="hint">Entrega de muestras <span class="mu-est ${esc(r.estado)}">${r.estado === 'ENTREGADO' ? '✔ ENTREGADO' : '✏ BORRADOR'}</span></span><h2>${esc(r.id)}</h2></div><div class="rf-det-acc">` +
+      (r.estado === 'BORRADOR' && dueno ? `<button type="button" class="btn btn-primary btn-sm" data-mu-det-continuar="${esc(r.id)}">✏ Continuar</button>` : '') +
+      (r.estado === 'ENTREGADO' ? `<button type="button" class="btn btn-primary btn-sm" data-mu-det-cargo="${esc(r.id)}">📄 Cargo de entrega (PDF)</button>` : '') +
+      `<button type="button" class="btn btn-ghost btn-sm" data-mu-det-excel="${esc(r.id)}">⬇ Excel</button>` +
+      (muPuedeEliminar() ? `<button type="button" class="btn btn-ghost btn-sm" data-mu-det-eliminar="${esc(r.id)}" style="color:#8A332A;">🗑 Eliminar</button>` : '') + `</div></div>` +
+    `<div class="rf-det-datos"><div><span>Entregado a</span><b>👤 ${esc(r.persona)}</b></div><div><span>Fecha</span><b>📅 ${esc(mmFechaTxt(r.fecha))}</b></div><div><span>Entrega</span><b>🧑‍💼 ${esc(r.usuario || '')}</b></div>` +
+      `<div><span>Productos</span><b>${esc((r.items || []).length)}</b></div><div><span>Unidades</span><b>${esc(anFmt(r._und))}</b></div>` +
+      (r.entregado_en ? `<div><span>Entregado</span><b>${esc(rfFechaTxt(r.entregado_en))}</b></div>` : '') + (r.observacion ? `<div><span>Observación</span><b>${esc(r.observacion)}</b></div>` : '') + `</div>` +
+    `<div class="mm-det-caja"><table><thead><tr><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Fotos</th></tr></thead><tbody>` +
+      ((r.items || []).map(it=> `<tr><td><b>${esc(it.sku)}</b></td><td>${esc(it.descripcion || '')}</td><td class="num">${esc(anFmt(it.cantidad))}</td><td><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mu-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="4" class="hint">Sin productos.</td></tr>') +
+      `</tbody></table></div>` +
+    (r.firma_recibe ? `<div class="mu-firma-det"><span class="hint">Firma de quien recibió</span><img src="${esc(r.firma_recibe)}" alt="Firma de ${esc(r.persona)}"><b>${esc(r.persona)}</b></div>` : '');
+  $('mu-det-modal').hidden = false; document.body.classList.add('rf-modal-abierto');
+}
+function muCerrarDetalle(){ if($('mu-det-modal') && !$('mu-det-modal').hidden){ $('mu-det-modal').hidden = true; document.body.classList.remove('rf-modal-abierto'); } }
+async function muEliminar(id){
+  const r = muLista.find(x=> x.id === id); if(!r || !muPuedeEliminar()) return;
+  if(!confirm(`¿Eliminar la entrega ${id} (${r.persona}) con sus fotos? No se puede deshacer.`)) return;
+  try{
+    const paths = (r.items || []).flatMap(it=> (it.fotos || []).map(f=> f.path)).filter(Boolean);
+    await muestrasRef.doc(id).delete(); await Promise.allSettled(paths.map(p=> storage.ref().child(p).delete()));
+    await logAccion('muestras_eliminado', { detalle: `${id} · ${r.persona} · ${paths.length} foto(s)` });
+    muLista = muLista.filter(x=> x.id !== id); muCerrarDetalle(); renderMuLista(); showToast(`Entrega ${id} eliminada.`, 'ok');
+  }catch(err){ console.error(err); showToast('No se pudo eliminar: ' + err.message, 'err'); }
+}
+function muExcel(L, nombre){
+  if(!L.length){ showToast('No hay entregas para exportar con estos filtros.', 'err'); return; }
+  const filas = L.flatMap(r=> (r.items || []).map(it=> ({ 'Registro': r.id, 'Estado': r.estado, 'Fecha': rfExcelFecha(r.fecha ? r.fecha + 'T12:00:00' : ''), 'Entregado a': r.persona, 'Entregado por': r.usuario || '', 'Código': it.sku, 'Descripción': it.descripcion || '', 'Cantidad': Number(it.cantidad) || 0, 'N° fotos': (it.fotos || []).length, 'Observación': r.observacion || '', 'Hora de entrega': rfExcelHora(r.entregado_en) })));
+  const ws = XLSX.utils.json_to_sheet(filas.length ? filas : [{ 'Registro': '' }]); ws['!cols'] = [12, 12, 12, 30, 20, 16, 44, 10, 9, 30, 12].map(w=> ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] }; rfExcelFormatoFechas(ws, ['Fecha']);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Muestras'); XLSX.writeFile(wb, nombre);
+  logAccion('muestras_exportado', { detalle: `Excel de muestras: ${L.length} entrega(s), ${filas.length} fila(s)` });
+  showToast(`Excel con ${L.length} entrega(s).`, 'ok');
+}
+// ---- Cargo de entrega (PDF A4): datos, productos con foto, constancia y las dos firmas ----
+async function muCargoPdf(r){
+  const btns = [...document.querySelectorAll(`[data-mu-cargo="${CSS.escape(r.id)}"], [data-mu-det-cargo="${CSS.escape(r.id)}"]`)], txts = btns.map(b=> b.textContent);
+  btns.forEach(b=>{ b.disabled = true; });
+  const avance = t=> btns.forEach(b=>{ b.textContent = t; });
+  try{
+    const items = (r.items || []).map((it, i)=> ({ n: i + 1, sku: it.sku, desc: it.descripcion || '', cant: Number(it.cantidad) || 0, foto: ((it.fotos || [])[0] || {}).url }));
+    const minis = new Map(); let k = 0; const urls = [...new Set(items.map(x=> x.foto).filter(Boolean))];
+    for(const u of urls){ avance(`⏳ Fotos ${++k} de ${urls.length}…`); try{ minis.set(u, await mmImagenMini(u)); }catch(e){ console.warn('Foto no disponible:', u, e); } }
+    avance('⏳ Armando PDF…');
+    const firmas = await mmRepFirmas(), fEnt = firmas.get(r.entregado_por_email || r.usuario_email) || {};
+    const doc = new jspdf.jsPDF({ unit:'pt', format:'a4', orientation:'portrait' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 32;
+    const AZUL = [27, 42, 74], GRIS = [110, 118, 130], und = items.reduce((s, x)=> s + x.cant, 0);
+    const cuando = r.entregado_en ? new Date(r.entregado_en).toLocaleString('es-PE', { dateStyle:'short', timeStyle:'short' }) : mmFechaTxt(r.fecha);
+    doc.setFillColor(...AZUL); doc.rect(0, 0, W, 64, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('CARGO DE ENTREGA', m, 30);
+    doc.setFontSize(11); doc.text('DE MUESTRAS', m, 47);
+    const lh = 40, lw = lh * MM_LOGO_W / MM_LOGO_H; doc.addImage(MM_LOGO, 'PNG', W - m - lw, (64 - lh) / 2, lw, lh);
+    const xf = W - m - lw - 16;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(`N° ${r.id}`, xf, 30, { align:'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(`Fecha: ${cuando}`, xf, 47, { align:'right' });
+    doc.setTextColor(0);
+    const datos = [['Entregado a', r.persona], ['Entregado por', `${fEnt.nombre || r.entregado_por || r.usuario || ''}${fEnt.puesto ? ' - ' + fEnt.puesto : ''}`], ['Fecha y hora', cuando]];
+    if(r.observacion) datos.push(['Observación', r.observacion]);
+    doc.autoTable({ startY: 78, body: datos.map(([a, b])=> [a, mmPdfTxt(b)]), theme:'plain', styles:{ fontSize: 10, cellPadding: 3 }, columnStyles:{ 0:{ fontStyle:'bold', cellWidth: 90, textColor: GRIS } }, margin:{ left: m, right: m } });
+    let y = doc.lastAutoTable.finalY + 10;
+    doc.setFontSize(10); doc.setFont('helvetica', 'normal');
+    const constancia = doc.splitTextToSize(mmPdfTxt(`Por medio del presente, ${r.persona} deja constancia de haber recibido las muestras que se detallan a continuación, en buen estado y en las cantidades indicadas.`), W - 2 * m);
+    doc.text(constancia, m, y + 4); y += constancia.length * 12 + 10;
+    const FOTO = 46;
+    doc.autoTable({ startY: y, head: [['N°', 'Foto', 'Código', 'Descripción', 'Cantidad']], body: items.map(x=> [x.n, '', x.sku, mmPdfTxt(x.desc), anFmt(x.cant)]),
+      foot: [['', '', '', { content: 'TOTAL', styles:{ halign:'right' } }, { content: anFmt(und), styles:{ halign:'right' } }]],
+      styles:{ fontSize: 9, cellPadding: 4, valign:'middle', lineColor:[215, 220, 228], lineWidth: 0.5 }, headStyles:{ fillColor: AZUL, textColor: 255, halign:'center', fontStyle:'bold' }, footStyles:{ fillColor:[234, 238, 245], textColor: 0, fontStyle:'bold' }, alternateRowStyles:{ fillColor:[248, 249, 251] },
+      columnStyles:{ 0:{ cellWidth: 26, halign:'center' }, 1:{ cellWidth: FOTO + 10, minCellHeight: FOTO + 8 }, 2:{ cellWidth: 80, fontStyle:'bold' }, 3:{ cellWidth: 'auto' }, 4:{ cellWidth: 64, halign:'right', fontStyle:'bold' } }, margin:{ left: m, right: m, top: 40, bottom: 40 },
+      didDrawCell: d=>{ if(d.section !== 'body' || d.column.index !== 1) return; const x = items[d.row.index], im = x && minis.get(x.foto); if(!im) return;
+        const e = Math.min(FOTO / im.w, FOTO / im.h), w = im.w * e, h = im.h * e; doc.addImage(im.data, 'JPEG', d.cell.x + (d.cell.width - w) / 2, d.cell.y + (d.cell.height - h) / 2, w, h); } });
+    // Firmas: quien entregó (su firma de Usuarios → ⑤) y quien recibió (firmó en pantalla).
+    const fw = (W - 2 * m - 40) / 2; y = doc.lastAutoTable.finalY + 34;
+    if(y + 120 > H - 40){ doc.addPage(); y = 60; }
+    [{ rol: 'ENTREGADO POR', nombre: fEnt.nombre || r.entregado_por || r.usuario || '', puesto: fEnt.puesto || '', firma: fEnt.firma || '' }, { rol: 'RECIBIDO POR (RECIBÍ CONFORME)', nombre: r.persona, puesto: '', firma: r.firma_recibe || '' }].forEach((f, i)=>{
+      const x = m + i * (fw + 40);
+      doc.setFontSize(8.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...GRIS); doc.text(mmPdfTxt(f.rol), x + fw / 2, y, { align:'center' });
+      if(f.firma){ try{ const ip = doc.getImageProperties(f.firma), e = Math.min((fw - 20) / ip.width, 62 / ip.height), w = ip.width * e, h = ip.height * e; doc.addImage(f.firma, 'PNG', x + (fw - w) / 2, y + 72 - h, w, h); }catch(e){ console.warn('Firma inválida', e); } }
+      doc.setDrawColor(60); doc.setLineWidth(0.8); doc.line(x + 8, y + 76, x + fw - 8, y + 76);
+      doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(mmPdfTxt(f.nombre) || ' ', x + fw / 2, y + 90, { align:'center', maxWidth: fw - 6 });
+      if(f.puesto){ doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS); doc.text(mmPdfTxt(f.puesto), x + fw / 2, y + 102, { align:'center', maxWidth: fw - 6 }); }
+    });
+    const np = doc.getNumberOfPages();
+    for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setDrawColor(215, 220, 228); doc.setLineWidth(0.5); doc.line(m, H - 26, W - m, H - 26);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+      doc.text(mmPdfTxt(`Cargo de entrega de muestras · ${r.id} · ${r.persona}`), m, H - 14, { maxWidth: W - 2 * m - 70 }); doc.text(`Pág. ${i} de ${np}`, W - m, H - 14, { align:'right' }); }
+    doc.setProperties({ title: `Cargo de entrega de muestras ${r.id}` });
+    doc.save(`cargo_muestras_${r.id}.pdf`);
+    logAccion('muestras_cargo', { detalle: `${r.id} · ${r.persona}` });
+  }catch(err){ console.error(err); showToast('No se pudo armar el cargo: ' + (err.message || err), 'err'); }
+  finally{ btns.forEach((b, i)=>{ b.disabled = false; b.textContent = txts[i]; }); }
+}
+$('musub-panel-lista').addEventListener('click', e=>{
+  const ab = e.target.closest('[data-mu-abrir]'); if(ab){ muAbrir(ab.dataset.muAbrir); return; }
+  if(e.target.closest('#btn-mu-excel')){ muExcel(muFiltrados(), `muestras_${new Date().toISOString().slice(0, 10)}.xlsx`); return; }
+  if(e.target.closest('#btn-mu-recargar')) muCargarLista(true);
+});
+['mu-estado-f', 'mu-persona-f', 'mu-usuario-f', 'mu-desde', 'mu-hasta'].forEach(id=> $(id).addEventListener('change', renderMuLista));
+$('mu-q').addEventListener('input', renderMuLista);
+$('mu-det-modal').addEventListener('click', e=>{
+  if(e.target.id === 'mu-det-modal' || e.target.closest('#btn-mu-det-volver') || e.target.closest('#btn-mu-det-cerrar')){ muCerrarDetalle(); return; }
+  const r = muLista.find(x=> x.id === muSel);
+  const ver = e.target.closest('[data-mu-det-ver]'); if(ver && r){ rfVerFoto(ver.dataset.muDetVer, '', (r.items || []).flatMap(it=> (it.fotos || []).map((f, j)=> ({ url: f.url, pie: `${r.id} · ${it.sku} · ${it.descripcion || ''} (foto ${j + 1})` })))); return; }
+  const co = e.target.closest('[data-mu-det-continuar]'); if(co){ muCerrarDetalle(); muContinuar(co.dataset.muDetContinuar); return; }
+  const cg = e.target.closest('[data-mu-det-cargo]'); if(cg && r){ muCargoPdf(r); return; }
+  const xl = e.target.closest('[data-mu-det-excel]'); if(xl && r){ muExcel([r], `muestras_${r.id}.xlsx`); return; }
+  const el = e.target.closest('[data-mu-det-eliminar]'); if(el) muEliminar(el.dataset.muDetEliminar);
+});
+window.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !$('mu-det-modal').hidden && $('rf-lightbox').hidden && $('rf-aviso').hidden && $('cam-modal').hidden) muCerrarDetalle(); }, true);
+
 // -------- Recepciones: guía de remisión (PDF) → recepción RC-00001 → validar cantidades con foto → confirmar --------
 // Se lee la guía con el mismo lector de Cargar Guía (cabecera y detalle) y se guarda el PDF (reducido si pesa).
 // Cada guía crea una recepción POR VALIDAR: por producto se escribe la cantidad recibida (viene llena con la de la
@@ -22278,7 +22749,7 @@ const ALM_CUOTA_ARCHIVOS = 5 * 1024 ** 3, ALM_CUOTA_BASE = 1024 ** 3;
 let ALM_MARGEN_HUERFANO_MS = 24 * 3600 * 1000;
 const ALM_CARPETAS = { registros_foto:'Registro fotográfico', vo_comprobantes:'Venta Online · comprobantes', vo_vouchers:'Venta Online · vouchers',
   tomas_inventario:'Toma de inventario', vouchers_agencia:'Campañas · vouchers de agencia', merma_formatos:'Merma · formatos',
-  validadores:'Campañas · fotos de validadores', productos:'Productos · imágenes', saldos:'Saldos · fotos de cajas', saldos_guias:'Saldos · guías de remisión', merma:'Merma · fotos de cajas', merma_guias:'Merma · guías de remisión', recepciones:'Recepciones · guías y fotos' };
+  validadores:'Campañas · fotos de validadores', productos:'Productos · imágenes', saldos:'Saldos · fotos de cajas', saldos_guias:'Saldos · guías de remisión', merma:'Merma · fotos de cajas', muestras:'Muestras · fotos', merma_guias:'Merma · guías de remisión', recepciones:'Recepciones · guías y fotos' };
 const ALM_COLECCIONES = { movimientos:'Bitácora / historial', kardex:'Kardex', pallets:'Pallets', posiciones:'Layout · posiciones', bloques:'Layout · bloques',
   nichos:'Layout · nichos', rejas:'Layout · rejas', productos:'Productos', usuarios:'Usuarios', contadores:'Correlativos',
   retiros_campana:'Retiros de campaña', campana_items:'Campañas · ítems', campana_registros:'Campañas · registros', guias_registros:'Guías', guia_items:'Guías · ítems',
@@ -22288,7 +22759,7 @@ const ALM_COLECCIONES = { movimientos:'Bitácora / historial', kardex:'Kardex', 
   merma_auditorias:'Merma · auditorías', compras_cargas:'Compras · cargas', compras_items:'Compras · ítems', compras_totales:'Compras · totales',
   compras_campana:'Compras de campaña', compras_campana_items:'Compras de campaña · ítems', vo_comprobantes:'Venta Online · comprobantes',
   regularizaciones:'Regularizaciones', regularizacion_items:'Regularizaciones · ítems', registros_foto:'Registro fotográfico',
-  saldos_traslados:'Saldos · traslados', saldos_cajas:'Saldos · cajas', merma_traslados:'Merma · traslados', merma_cajas:'Merma · cajas', recepciones:'Recepciones', recepciones_guias:'Recepciones · guías cargadas', rf_marcas:'Registro fotográfico · marcas del layout' };
+  saldos_traslados:'Saldos · traslados', saldos_cajas:'Saldos · cajas', merma_traslados:'Merma · traslados', merma_cajas:'Merma · cajas', recepciones:'Recepciones', recepciones_guias:'Recepciones · guías cargadas', rf_marcas:'Registro fotográfico · marcas del layout', muestras:'Muestras', firmas:'Firmas de usuarios' };
 let almArchivos = null, almArchivosEn = null, almBase = null, almBaseEn = null, almRefs = null, almBaseCompleta = false, almFallasLista = [];
 // Archivos que los registros dicen tener (ruta → colección y bucket), para avisar si alguno no está en el almacenamiento.
 let almEsperados = null, almFaltPag = 0;
