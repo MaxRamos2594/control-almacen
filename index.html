@@ -146,6 +146,8 @@
   .mm-rep-camps label, .mm-rep-op{display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; font-size:13.5px; margin-bottom:4px; cursor:pointer;}
   .mm-rep-camps label .hint{margin-left:auto;}
   .mm-rep-aviso{font-size:12.5px; margin:8px 0;} .mm-rep-aviso:empty{display:none;}
+  .mm-rep-costos{font-size:12.5px; margin:6px 0;} .mm-rep-costos:empty{display:none;} .mm-rep-tab{width:100%; border-collapse:collapse; margin-top:6px; font-size:12px;} .mm-rep-tab th, .mm-rep-tab td{padding:3px 6px; border-bottom:1px solid var(--line); text-align:left;} .mm-rep-tab .num{text-align:right;}
+  #mm-rep-costos-tab{max-height:200px; overflow:auto;}
   .mm-rep-acc{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px;}
   .rf-item-grid{display:grid; grid-template-columns:minmax(240px, 1.2fr) 200px minmax(200px, 2fr); gap:10px; margin-bottom:10px;}
   .rf-cant .rf-stepper input{width:100%;}
@@ -3956,6 +3958,7 @@
       <label class="mm-rep-op"><input type="radio" name="mm-rep-modo" value="junto"> Todas las campañas marcadas en un solo PDF</label>
       <label class="mm-rep-op"><input type="checkbox" id="mm-rep-anexo" checked> Anexo con las fotos grandes al final</label>
       <div class="mm-rep-aviso" id="mm-rep-aviso"></div>
+      <div class="mm-rep-costos" id="mm-rep-costos"></div>
       <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mm-rep-cancelar">Cancelar</button><button type="button" class="btn btn-ghost" id="btn-mm-rep-excel">⬇ Excel</button><button type="button" class="btn btn-primary" id="btn-mm-rep-pdf">📄 Generar PDF</button></div>
     </div>
   </div>
@@ -4428,8 +4431,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v296';
-const APP_UPDATED = '02/12/2026 10:00';
+const APP_VERSION = 'v297';
+const APP_UPDATED = '02/12/2026 15:30';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -21420,8 +21423,42 @@ async function mmPdfGerencia(L, conFotos){
 function mmRepTraslados(fecha, campanas){ const set = new Set(campanas); return mmLista.filter(t=> t.fecha === fecha && set.has(mmCampanaDe(t))); }
 function mmRepFilas(L){
   let n = 0;
-  return L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=>{ const cant = Number(it.cantidad) || 0, cu = mmCosto(it.sku);
-    return { n: ++n, traslado: t.id, tienda: t.tienda, campana: mmCampanaDe(t), caja: c.id, sku: it.sku, desc: it.descripcion || '', motivo: it.motivo || 'SIN MOTIVO', cant, cu, total: Math.round(cu * cant * 100) / 100, fotos: (it.fotos || []).map(f=> f.url).filter(Boolean) }; })));
+  return L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=>{ const cant = Number(it.cantidad) || 0, co = mmRepCosto(mmCampanaDe(t), it.sku), cu = co.cu;
+    return { n: ++n, traslado: t.id, tienda: t.tienda, campana: mmCampanaDe(t), caja: c.id, sku: it.sku, desc: it.descripcion || '', motivo: it.motivo || 'SIN MOTIVO', cant, cu, fuente: co.fuente, total: Math.round(cu * cant * 100) / 100, fotos: (it.fotos || []).map(f=> f.url).filter(Boolean) }; })));
+}
+// Costo de cada código para el reporte, en este orden:
+//   1) Compras asignadas a la campaña del traslado (promedio ponderado por la cantidad validada),
+//   2) el costo del catálogo de Productos,
+//   3) la compra más reciente de ese código (de cualquier carga activa).
+// Las compras se leen al abrir el reporte o cambiar la fecha (solo los códigos de ese día).
+let mmRepCompras = { porCamp: new Map(), ultima: new Map() }, mmRepComprasClave = '';
+function mmRepCosto(campana, sku){
+  const k = claveSku(sku), c = mmRepCompras.porCamp.get(campana + '|' + k);
+  if(c) return { cu: c.cu, fuente: `Compras ${c.cargas.join(', ')}` };
+  const p = mmCosto(sku); if(p > 0) return { cu: p, fuente: 'Productos' };
+  const u = mmRepCompras.ultima.get(k); if(u) return { cu: u.cu, fuente: `Compras ${u.carga} (última)` };
+  return { cu: 0, fuente: 'Sin costo' };
+}
+async function mmRepCargarCompras(L){
+  const skus = [...new Set(L.flatMap(t=> t.cajasLista.flatMap(c=> (c.items || []).map(it=> String(it.sku || '').trim().toUpperCase()))).filter(Boolean))];
+  const clave = skus.join(',') + '#' + [...new Set(L.map(mmCampanaDe))].join(',');
+  if(clave === mmRepComprasClave) return;
+  const porCamp = new Map(), ultima = new Map();
+  if(skus.length){
+    const cargas = new Map((await comprasCargasRef.where('estado', '==', 'ACTIVO').get()).docs.map(d=> [d.id, d.data()]));
+    // Nombre de cada campaña cargada (CAMP-0001 → «NAVIDAD 2026»), para cruzar con la campaña del traslado.
+    let nombreCamp = new Map(); try{ nombreCamp = new Map((await esperarRegistrosCampana()).map(c=> [c.correlativo, mmNormCampana(c.campana || c.nombre)])); }catch(e){ console.warn(e); }
+    const tot = [];
+    for(let i = 0; i < skus.length; i += 10) (await comprasTotalesRef.where('sku', 'in', skus.slice(i, i + 10)).get()).docs.forEach(d=> tot.push(d.data()));
+    tot.filter(t=> cargas.has(t.carga_correlativo) && t.costo_unit != null && Number(t.costo_unit) > 0).forEach(t=>{
+      const k = claveSku(t.sku), carga = cargas.get(t.carga_correlativo), q = Number(t.cant_validada) || 0, cu = Number(t.costo_unit);
+      (carga.campanas || []).forEach(corr=>{ const nom = nombreCamp.get(corr) || mmNormCampana(corr), kk = nom + '|' + k, x = porCamp.get(kk) || { q: 0, v: 0, n: 0, s: 0, cargas: [] };
+        x.q += q; x.v += q * cu; x.n++; x.s += cu; if(!x.cargas.includes(t.carga_correlativo)) x.cargas.push(t.carga_correlativo); porCamp.set(kk, x); });
+      const u = ultima.get(k); if(!u || String(t.carga_correlativo) > String(u.carga)) ultima.set(k, { cu, carga: t.carga_correlativo });
+    });
+    porCamp.forEach(x=>{ x.cu = Math.round((x.q > 0 ? x.v / x.q : x.s / x.n) * 10000) / 10000; });
+  }
+  mmRepCompras = { porCamp, ultima }; mmRepComprasClave = clave;
 }
 function mmRepAbrir(){
   $('mm-rep-fecha').value = $('mm-desde').value && $('mm-desde').value === $('mm-hasta').value ? $('mm-desde').value : mmHoy();
@@ -21433,12 +21470,19 @@ function mmRepCampanas(){
   $('mm-rep-camps').innerHTML = porC.size ? [...porC.entries()].sort((a, b)=> a[0].localeCompare(b[0], 'es')).map(([k, x])=> `<label><input type="checkbox" data-mm-rep-camp="${esc(k)}" checked> <b>${esc(k)}</b><span class="hint">${esc(x.tras)} traslado(s) · ${esc(x.cajas)} caja(s)</span></label>`).join('')
     : `<p class="hint">No hay traslados de merma el ${esc(mmFechaTxt(fecha))}${mmVeTodos() ? '' : ' (solo ves los tuyos)'}.</p>`;
   mmRepAviso();
+  const L = mmRepTraslados(fecha, [...porC.keys()]);
+  $('mm-rep-costos').textContent = '⏳ Buscando los costos en Compras…';
+  mmRepCargarCompras(L).then(()=>{ if($('mm-rep-fecha').value === fecha) mmRepAviso(); }, err=>{ console.error(err); $('mm-rep-costos').textContent = '⚠ No se pudieron leer las compras: se usa el costo de Productos.'; });
 }
 function mmRepElegidas(){ return [...document.querySelectorAll('[data-mm-rep-camp]:checked')].map(x=> x.dataset.mmRepCamp); }
 function mmRepAviso(){
   const L = mmRepTraslados($('mm-rep-fecha').value, mmRepElegidas()), ab = L.filter(t=> t.estado !== 'CERRADO'), sinMot = mmRepFilas(L).filter(f=> f.motivo === 'SIN MOTIVO').length, sinCosto = mmRepFilas(L).filter(f=> !f.cu).length;
   $('mm-rep-aviso').innerHTML = [ab.length && `<div class="rfj-est pend">⚠ ${esc(ab.length)} traslado(s) todavía abierto(s): ${esc(ab.map(t=> t.id).join(', '))}. Salen igual con lo que tienen.</div>`,
-    sinMot && `<div class="rfj-est pend">⚠ ${esc(sinMot)} producto(s) sin motivo (registrados antes de este cambio).</div>`, sinCosto && `<div class="rfj-est pend">⚠ ${esc(sinCosto)} producto(s) sin costo en Productos: salen con S/ 0.00.</div>`].filter(Boolean).join('');
+    sinMot && `<div class="rfj-est pend">⚠ ${esc(sinMot)} producto(s) sin motivo (registrados antes de este cambio).</div>`, sinCosto && `<div class="rfj-est pend">⚠ ${esc(sinCosto)} producto(s) sin costo en Compras ni en Productos: salen con S/ 0.00.</div>`].filter(Boolean).join('');
+  // De dónde sale el costo de cada código (para verificarlo).
+  const F = mmRepFilas(L), porF = new Map(); F.forEach(f=>{ const k = /^Compras .*\(última\)$/.test(f.fuente) ? 'Compras (la más reciente del código)' : /^Compras/.test(f.fuente) ? 'Compras de la campaña' : f.fuente; porF.set(k, (porF.get(k) || 0) + 1); });
+  $('mm-rep-costos').innerHTML = F.length ? `<b>Costos:</b> ${[...porF.entries()].map(([k, n])=> `${esc(n)} de ${esc(k)}`).join(' · ')} <button type="button" class="btn btn-ghost btn-sm" id="btn-mm-rep-ver-costos">🔍 Ver costos</button>` +
+    `<div id="mm-rep-costos-tab" hidden><table class="mm-rep-tab"><thead><tr><th>Código</th><th class="num">Costo</th><th>De dónde sale</th></tr></thead><tbody>${[...new Map(F.map(f=> [f.campana + '|' + f.sku, f])).values()].map(f=> `<tr><td><b>${esc(f.sku)}</b></td><td class="num">${esc(rfaSoles(f.cu))}</td><td>${esc(f.fuente)}</td></tr>`).join('')}</tbody></table></div>` : '';
 }
 const mmImgGrandeCache = new Map();
 function mmImagenGrande(url){
@@ -21456,7 +21500,8 @@ const MM_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAYAAABcb
 async function mmRepFirmas(){ try{ return new Map((await firmasRef.get()).docs.map(d=> [d.id, d.data()])); }catch(err){ console.warn('Firmas no disponibles:', err); return new Map(); } }
 const mmPdfTxt = t=> String(t == null ? '' : t).replace(/[→]/g, '->').replace(/[^\x00-\xFF]/g, '');   // la fuente del PDF no tiene emojis ni flechas
 async function mmReportePdf(fecha, campanas, conAnexo, firmas, avance){
-  const L = mmRepTraslados(fecha, campanas), filas = mmRepFilas(L);
+  const L = mmRepTraslados(fecha, campanas); await mmRepCargarCompras(mmRepTraslados(fecha, [...new Set(mmLista.filter(t=> t.fecha === fecha).map(mmCampanaDe))])).catch(err=> console.warn('Compras:', err));
+  const filas = mmRepFilas(L);
   if(!filas.length) throw new Error(`no hay productos de merma de ${campanas.join(', ')} el ${mmFechaTxt(fecha)}`);
   // Fotos: una miniatura por producto para la tabla y, si se pide, todas en grande para el anexo.
   const minis = new Map(), grandes = new Map(), uMini = [...new Set(filas.map(f=> f.fotos[0]).filter(Boolean))], uGrande = conAnexo ? [...new Set(filas.flatMap(f=> f.fotos))] : [];
@@ -21562,15 +21607,17 @@ async function mmRepGenerar(){
   }catch(err){ console.error(err); showToast('No se pudo armar el reporte: ' + (err.message || err), 'err'); }
   finally{ btn.disabled = false; btn.textContent = txt; }
 }
-function mmRepExcel(){
-  const fecha = $('mm-rep-fecha').value, camps = mmRepElegidas(), filas = mmRepFilas(mmRepTraslados(fecha, camps));
+async function mmRepExcel(){
+  const fecha = $('mm-rep-fecha').value, camps = mmRepElegidas();
+  await mmRepCargarCompras(mmRepTraslados(fecha, [...new Set(mmLista.filter(t=> t.fecha === fecha).map(mmCampanaDe))])).catch(err=> console.warn('Compras:', err));
+  const filas = mmRepFilas(mmRepTraslados(fecha, camps));
   if(!filas.length){ showToast('No hay productos de merma para esa fecha y campañas.', 'err'); return; }
-  const det = filas.map(f=> ({ 'N°': f.n, 'Fecha': rfExcelFecha(fecha + 'T12:00:00'), 'Campaña': f.campana, 'Tienda': f.tienda, 'Traslado': f.traslado, 'Caja': f.caja, 'Código': f.sku, 'Descripción': f.desc, 'Motivo': f.motivo, 'Cantidad': f.cant, 'Costo unitario': f.cu, 'Costo total': f.total, 'N° fotos': f.fotos.length }));
+  const det = filas.map(f=> ({ 'N°': f.n, 'Fecha': rfExcelFecha(fecha + 'T12:00:00'), 'Campaña': f.campana, 'Tienda': f.tienda, 'Traslado': f.traslado, 'Caja': f.caja, 'Código': f.sku, 'Descripción': f.desc, 'Motivo': f.motivo, 'Cantidad': f.cant, 'Costo unitario': f.cu, 'Costo total': f.total, 'Fuente del costo': f.fuente, 'N° fotos': f.fotos.length }));
   const porM = new Map(); filas.forEach(f=>{ const x = porM.get(f.motivo) || { und: 0, val: 0, n: 0 }; x.und += f.cant; x.val += f.total; x.n++; porM.set(f.motivo, x); });
   const valor = filas.reduce((s, f)=> s + f.total, 0);
   const res = [...porM.entries()].map(([k, x])=> ({ 'Motivo': k, 'Productos': x.n, 'Unidades': x.und, 'Valorizado': Math.round(x.val * 100) / 100, '%': valor ? Math.round(x.val / valor * 1000) / 10 : 0 }));
   const wb = XLSX.utils.book_new();
-  const w1 = XLSX.utils.json_to_sheet(det); w1['!cols'] = [5, 12, 26, 22, 12, 12, 14, 44, 13, 10, 13, 13, 9].map(w=> ({ wch: w })); w1['!autofilter'] = { ref: w1['!ref'] }; rfExcelFormatoFechas(w1, ['Fecha']);
+  const w1 = XLSX.utils.json_to_sheet(det); w1['!cols'] = [5, 12, 26, 22, 12, 12, 14, 44, 13, 10, 13, 13, 26, 9].map(w=> ({ wch: w })); w1['!autofilter'] = { ref: w1['!ref'] }; rfExcelFormatoFechas(w1, ['Fecha']);
   const w2 = XLSX.utils.json_to_sheet(res); w2['!cols'] = [16, 10, 10, 13, 8].map(w=> ({ wch: w }));
   XLSX.utils.book_append_sheet(wb, w1, 'Detalle'); XLSX.utils.book_append_sheet(wb, w2, 'Resumen por motivo');
   XLSX.writeFile(wb, `merma_${fecha}_${camps.length > 1 ? 'varias_campanas' : camps[0].replace(/[^A-Z0-9]+/gi, '_')}.xlsx`);
@@ -21580,6 +21627,7 @@ $('mm-rep-modal').addEventListener('click', e=>{
   if(e.target.id === 'mm-rep-modal' || e.target.closest('#btn-mm-rep-cancelar')){ $('mm-rep-modal').hidden = true; return; }
   if(e.target.closest('#btn-mm-rep-pdf')){ mmRepGenerar(); return; }
   if(e.target.closest('#btn-mm-rep-excel')){ mmRepExcel(); return; }
+  if(e.target.closest('#btn-mm-rep-ver-costos')){ const t = $('mm-rep-costos-tab'); t.hidden = !t.hidden; return; }
 });
 $('mm-rep-modal').addEventListener('change', e=>{ if(e.target.id === 'mm-rep-fecha') mmRepCampanas(); else if(e.target.dataset.mmRepCamp != null) mmRepAviso(); });
 // Costo unitario del producto (del catálogo de Productos); 0 si no tiene.
