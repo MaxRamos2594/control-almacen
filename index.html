@@ -198,7 +198,13 @@
   #view-muestras #mu-inicio input, #view-muestras #mu-items input{font-size:16px; min-height:44px; box-sizing:border-box;}
   #view-muestras #mu-items [data-mu-campo="sku"], #view-muestras #mu-items [data-mu-campo="descripcion"]{text-align:center;}
   .mu-est{display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:1px 8px; background:#fff4d6; color:#8a5a00;} .mu-est.ENTREGADO{background:#e3f4ea; color:#1d6b3f;}
-  .rfj-modal-caja.mu-firma-caja{width:min(640px, 100%);} .mu-firma-quien{margin:0 0 8px; font-size:15px;} .mu-firma-box{max-width:none;}
+  .rfj-modal.mu-dev-modal{z-index:8500;} .rfj-modal-caja.mu-dev-caja{width:min(860px, 100%); text-align:left;} .mu-dev-caja h3{text-align:center;}
+  .mu-dev-cant{display:flex; gap:4px; align-items:center;} .mu-dev-cant input{width:72px; min-height:36px; font-size:15px; text-align:center;} .mu-dev-fotos{margin:0;} .mu-dev-fotos .rf-thumb, .mu-dev-fotos .rf-add-foto{width:52px; height:52px;}
+  .mu-dev-chip{display:inline-block; font-size:11px; font-weight:800; border-radius:999px; padding:1px 8px; margin-left:4px;} .mu-dev-chip.total{background:#e3f4ea; color:#1d6b3f;} .mu-dev-chip.parcial{background:#fff1e6; color:#a14a0b;} .mu-dev-chip.pend{background:#eef1f5; color:#5b6573;}
+  .mu-btn-dev{background:#1d6b3f !important; border-color:#1d6b3f !important;} .mu-verde{color:#1d6b3f;} .mu-naranja{color:#c4520a;}
+  .mu-dev-h{margin:16px 0 6px;} .mu-dev-it{border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; justify-content:space-between;}
+  .mu-dev-prods{display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center;} .mu-dev-prods .rf-fotos{margin:0;} .mu-dev-prods .rf-thumb{width:48px; height:48px;} .mu-dev-firma{max-width:200px; max-height:70px; border-bottom:1px solid #555;}
+  .rfj-modal-caja.mu-firma-caja{width:min(640px, 100%);} .mu-firma-nota{color:#1d6b3f !important; font-weight:700; margin:4px 0 0;} .mu-firma-nota:empty{display:none;} .mu-firma-quien{margin:0 0 8px; font-size:15px;} .mu-firma-box{max-width:none;}
   .mu-firma-det{display:flex; flex-direction:column; align-items:center; gap:4px; margin:14px auto 0; max-width:320px; text-align:center;} .mu-firma-det img{width:100%; border-bottom:1px solid #555;}
   /* Merma: mismo diseño que Saldos */
   #view-merma #mm-inicio input, #view-merma #mm-inicio select, #view-merma #mm-items input{font-size:16px; min-height:44px; box-sizing:border-box;}
@@ -4049,7 +4055,7 @@
   <div id="musub-panel-lista" style="display:none;">
     <div class="panel" style="margin-bottom:12px;">
       <div class="rf-filtros">
-        <select id="mu-estado-f" title="Estado"><option value="">Todos</option><option value="ENTREGADO">✔ Entregados</option><option value="BORRADOR">✏ Borradores</option></select>
+        <select id="mu-estado-f" title="Estado"><option value="">Todos</option><option value="ENTREGADO">✔ Entregados</option><option value="BORRADOR">✏ Borradores</option><option value="SIN_DEV">⏳ Entregados sin devolver todo</option><option value="DEV_PARCIAL">↩ Devolución parcial</option><option value="DEV_TOTAL">↩ Devueltos todo</option></select>
         <select id="mu-persona-f" title="Persona que recibe"></select><select id="mu-usuario-f" title="Usuario que entrega"></select>
         <label>Desde <input type="date" id="mu-desde"></label><label>Hasta <input type="date" id="mu-hasta"></label><button type="button" class="btn btn-ghost btn-sm" id="btn-mu-todas-fechas" title="Quitar el filtro de fechas">📅 Todas las fechas</button>
         <input type="search" id="mu-q" placeholder="Buscar registro, persona, código o descripción…" autocomplete="off">
@@ -4064,8 +4070,30 @@
       <h3 id="mu-firma-tit">✍ Firma de quien recibe</h3>
       <p class="mu-firma-quien" id="mu-firma-quien"></p>
       <div class="us-firma-box mu-firma-box"><canvas id="mu-firma-cv" width="600" height="220"></canvas><span class="us-firma-vacia" id="mu-firma-vacia">✍ Firma aquí</span></div>
+      <p class="hint mu-firma-nota" id="mu-firma-nota"></p>
       <p class="hint" style="margin:4px 0 0;">Al confirmar, el registro queda como <b>ENTREGADO</b> y ya no se puede cambiar.</p>
       <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mu-firma-borrar">✕ Borrar firma</button><button type="button" class="btn btn-ghost" id="btn-mu-firma-cancelar">Cancelar</button><button type="button" class="btn btn-primary" id="btn-mu-firma-ok">✔ Confirmar entrega</button></div>
+    </div>
+  </div>
+  <div class="rfj-modal mu-dev-modal" id="mu-dev-modal" hidden>
+    <div class="rfj-modal-caja mu-dev-caja" role="dialog" aria-modal="true" aria-labelledby="mu-dev-tit">
+      <h3 id="mu-dev-tit">↩ Devolución de muestras</h3>
+      <p class="hint" id="mu-dev-sub" style="text-align:center; margin:0 0 8px;"></p>
+      <div id="mu-dev-paso1">
+        <p class="hint" style="margin:0 0 6px;">Escribe cuánto devuelve de cada producto (o «Todo») y toma al menos una foto de lo devuelto.</p>
+        <div class="mc-scroll" style="max-height:55vh;"><table class="mc-tabla mu-dev-tabla"><thead><tr><th>Producto</th><th class="num">Entregado</th><th class="num">Ya devuelto</th><th class="num">Pendiente</th><th>Devuelve ahora</th><th>Fotos</th></tr></thead><tbody id="mu-dev-items"></tbody></table></div>
+        <p class="hint" id="mu-dev-res" style="margin:6px 0;"></p>
+        <input type="text" id="mu-dev-obs" autocomplete="off" placeholder="Observación (opcional): estado en que vuelve, faltantes…" style="width:100%; box-sizing:border-box; min-height:38px;">
+        <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mu-dev-cancelar">Cancelar</button><button type="button" class="btn btn-primary" id="btn-mu-dev-sig">Siguiente: firmas ›</button></div>
+      </div>
+      <div id="mu-dev-paso2" hidden>
+        <p class="mu-firma-quien" id="mu-dev-quien"></p>
+        <div class="us-firma-box mu-firma-box"><canvas id="mu-dev-cv" width="600" height="200"></canvas><span class="us-firma-vacia" id="mu-dev-vacia">✍ Firma de quien devuelve</span></div>
+        <p class="hint mu-firma-nota" id="mu-dev-firma-nota"></p>
+        <p class="hint" style="margin:4px 0 0;">La firma de quien recibe en almacén es la tuya (Usuarios → ⑤ Firma y puesto).</p>
+        <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mu-dev-atras">‹ Atrás</button><button type="button" class="btn btn-ghost" id="btn-mu-dev-borrar">✕ Borrar firma</button><button type="button" class="btn btn-ghost" id="btn-mu-dev-cancelar2">Cancelar</button><button type="button" class="btn btn-primary" id="btn-mu-dev-ok">✔ Registrar devolución</button></div>
+      </div>
+      <div class="msg" id="mu-dev-msg"></div>
     </div>
   </div>
   <div class="rf-det-modal" id="mu-det-modal" hidden>
@@ -4482,8 +4510,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v298';
-const APP_UPDATED = '03/12/2026 10:00';
+const APP_VERSION = 'v299';
+const APP_UPDATED = '03/12/2026 16:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -21902,7 +21930,9 @@ $('view-costos').addEventListener('click', e=>{
 // acceso al módulo ven todas las entregas (colección muestras; fotos en muestras/).
 const muestrasRef = db.collection('muestras');
 let muReg = null, muItems = [], muFotoN = 0, muGuardarTimer = null, muGuardando = Promise.resolve(), muPendiente = false;
-let muLista = [], muLeidos = false, muSel = null, muAbrirPendiente = null;
+let muLista = [], muLeidos = false, muSel = null, muAbrirPendiente = null, muFirmas = new Map();
+// Si quien recibe es un usuario del sistema (mismo nombre), su ficha de firmas/{correo}.
+const muUsuarioDe = persona=> [...muFirmas.values()].find(f=> f.activo !== false && f.nombre && muNorm(f.nombre) === muNorm(persona)) || null;
 const muPuedeEliminar = ()=> !!(currentPermisos.admin || currentPermisos.eliminar);
 const muNorm = t=> String(t || '').trim().replace(/\s+/g, ' ').toUpperCase();
 const muNuevoItem = ()=> ({ sku:'', descripcion:'', cantidad:'', fotos:[] });
@@ -21934,7 +21964,11 @@ async function muPreparar(){
   if(muReg){ renderMuForm(); return; }
   $('mu-abiertos').innerHTML = '';
   try{ await muLeer(true); }catch(err){ console.error(err); return; }
-  $('mu-personas-dl').innerHTML = [...new Set(muLista.map(r=> muNorm(r.persona)).filter(Boolean))].sort((a, b)=> a.localeCompare(b, 'es')).map(p=> `<option value="${esc(p)}"></option>`).join('');
+  // Sugerencias: los usuarios activos del sistema (con su puesto) y las personas de entregas anteriores.
+  muFirmas = await mmRepFirmas();
+  const usuarios = [...muFirmas.values()].filter(f=> f.activo !== false && f.nombre).map(f=> [muNorm(f.nombre), `Usuario${f.puesto ? ' · ' + f.puesto : ''}${f.firma ? ' · ✍ firma guardada' : ''}`]);
+  const vistos = new Set(usuarios.map(([n])=> n)), otros = [...new Set(muLista.map(r=> muNorm(r.persona)).filter(n=> n && !vistos.has(n)))].map(n=> [n, 'Entregas anteriores']);
+  $('mu-personas-dl').innerHTML = [...usuarios, ...otros].sort((a, b)=> a[0].localeCompare(b[0], 'es')).map(([n, d])=> `<option value="${esc(n)}">${esc(d)}</option>`).join('');
   const mios = muLista.filter(r=> r.estado === 'BORRADOR' && r.usuario_email === currentUserEmail);
   $('mu-abiertos').innerHTML = mios.length ? `<p class="hint" style="margin:10px 0 4px;">Tienes registros sin entregar:</p>` + mios.map(r=> `<button type="button" class="btn btn-ghost btn-sm" data-mu-continuar="${esc(r.id)}" style="margin:0 6px 6px 0;">✏ Continuar ${esc(r.id)} · 👤 ${esc(r.persona)} · ${esc((r.items || []).length)} producto(s)</button>`).join('') : '';
 }
@@ -21944,7 +21978,8 @@ async function muIniciar(){
   $('btn-mu-iniciar').disabled = true;
   try{
     const id = await mmCorrelativo('muestras', 'MU'), ahora = new Date().toISOString();
-    const r = { correlativo: id, estado:'BORRADOR', persona, observacion: obs, fecha: mmHoy(), usuario: currentUserAlias, usuario_email: currentUserEmail, fecha_creacion: ahora, actualizado_en: ahora, items: [], cant_items: 0, unidades: 0 };
+    const u = muUsuarioDe(persona);
+    const r = { correlativo: id, estado:'BORRADOR', persona, persona_email: u ? u.email : '', observacion: obs, fecha: mmHoy(), usuario: currentUserAlias, usuario_email: currentUserEmail, fecha_creacion: ahora, actualizado_en: ahora, items: [], cant_items: 0, unidades: 0 };
     await muestrasRef.doc(id).set(r);
     await logAccion('muestras_iniciado', { detalle: `${id} · para ${persona}` });
     muLeidos = false; $('mu-persona').value = ''; $('mu-obs').value = '';
@@ -22083,6 +22118,14 @@ function muFirmar(){
   if(muItems.some(it=> it.fotos.some(f=> f.subiendo || !f.path))){ rfAviso('Fotos subiendo', 'Espera a que terminen de subir las fotos (o toca las que tienen error para reintentar).'); return; }
   $('mu-firma-quien').innerHTML = `Recibe: <b>${esc(muReg.persona)}</b><br><span class="hint">${esc(muReg.id)} · ${esc(muProds().length)} producto(s) · ${esc(anFmt(muUnd()))} und</span>`;
   muFirmaLimpiar(); $('mu-firma-modal').hidden = false;
+  // Si quien recibe es un usuario con firma guardada, sale por defecto (se puede borrar y firmar en pantalla).
+  const u = muUsuarioDe(muReg.persona); $('mu-firma-nota').textContent = '';
+  if(u && u.firma){
+    const im = new Image(); im.onload = ()=>{ const cv = $('mu-firma-cv'), k = Math.min(cv.width / im.width, cv.height / im.height, 1), w = im.width * k, h = im.height * k;
+      cv.getContext('2d').drawImage(im, (cv.width - w) / 2, (cv.height - h) / 2, w, h); muFirmaVacia = false; $('mu-firma-vacia').hidden = true;
+      $('mu-firma-nota').textContent = `✍ Firma guardada de ${u.nombre} (usuario del sistema). Si quieres que firme en pantalla, toca «Borrar firma».`; };
+    im.src = u.firma;
+  }
 }
 async function muConfirmar(){
   if(muFirmaVacia){ showToast('Falta la firma de quien recibe.', 'err'); return; }
@@ -22180,34 +22223,222 @@ async function muCargarLista(forzar){
 function muFiltrados(){
   const est = $('mu-estado-f').value, pe = $('mu-persona-f').value, us = $('mu-usuario-f').value, d = $('mu-desde').value, h = $('mu-hasta').value;
   const q = normalizarTexto($('mu-q').value).split(/\s+/).filter(Boolean);
-  return muLista.filter(r=> (!est || r.estado === est) && (!pe || r.persona === pe) && (!us || r.usuario_email === us) && (!d || r.fecha >= d) && (!h || r.fecha <= h) && q.every(p=> r._txt.includes(p)));
+  const okEst = r=> !est || (est === 'SIN_DEV' ? r.estado === 'ENTREGADO' && muDevTotal(r) < r._und : est === 'DEV_PARCIAL' ? muEstadoDev(r) === 'PARCIAL' : est === 'DEV_TOTAL' ? muEstadoDev(r) === 'TOTAL' : r.estado === est);
+  return muLista.filter(r=> okEst(r) && (!pe || r.persona === pe) && (!us || r.usuario_email === us) && (!d || r.fecha >= d) && (!h || r.fecha <= h) && q.every(p=> r._txt.includes(p)));
 }
 function renderMuLista(){
   const L = muFiltrados();
   $('mu-lista-res').textContent = `${L.length} entrega(s) · ${L.reduce((s, r)=> s + (r.items || []).length, 0)} producto(s) · ${anFmt(L.reduce((s, r)=> s + r._und, 0))} und`;
-  $('mu-lista').innerHTML = L.length ? L.slice(0, 300).map(r=> `<div class="mm-fila-c"><button type="button" class="mm-fila" data-mu-abrir="${esc(r.id)}"><span><span class="t">${esc(r.id)}</span> <span class="mu-est ${esc(r.estado)}">${r.estado === 'ENTREGADO' ? '✔ ENTREGADO' : '✏ BORRADOR'}</span><br>` +
+  $('mu-lista').innerHTML = L.length ? L.slice(0, 300).map(r=> `<div class="mm-fila-c"><button type="button" class="mm-fila" data-mu-abrir="${esc(r.id)}"><span><span class="t">${esc(r.id)}</span> <span class="mu-est ${esc(r.estado)}">${r.estado === 'ENTREGADO' ? '✔ ENTREGADO' : '✏ BORRADOR'}</span>${muChipDev(r)}<br>` +
       `<span class="hint">👤 ${esc(r.persona)} · 📅 ${esc(mmFechaTxt(r.fecha))} · entrega ${esc(r.usuario || '')}</span></span><span style="text-align:right;"><b>${esc((r.items || []).length)} producto(s)</b><br><span class="hint">${esc(anFmt(r._und))} und</span></span></button></div>`).join('') +
       (L.length > 300 ? `<p class="hint">Se muestran 300 de ${esc(L.length)}: usa los filtros.</p>` : '')
     : `<div class="hint">${muLista.length ? 'Ninguna entrega cumple los filtros.' : 'Aún no hay entregas de muestras.'}</div>`;
+}
+// Chip del estado de la devolución: devuelto todo, parcial (con lo pendiente) o pendiente de devolver.
+function muChipDev(r){
+  if(r.estado !== 'ENTREGADO') return '';
+  const dev = muDevTotal(r), pend = Math.max(0, (r._und || 0) - dev);
+  return dev >= r._und && r._und ? ' <span class="mu-dev-chip total">↩ DEVUELTO TODO</span>' : dev ? ` <span class="mu-dev-chip parcial">↩ PARCIAL · faltan ${esc(anFmt(pend))}</span>` : ' <span class="mu-dev-chip pend">⏳ SIN DEVOLVER</span>';
 }
 function muAbrir(id){
   const r = muLista.find(x=> x.id === id); if(!r) return;
   muSel = id;
   const dueno = r.usuario_email === currentUserEmail;
-  $('mu-detalle').innerHTML = `<div class="rf-det-cab"><div><span class="hint">Entrega de muestras <span class="mu-est ${esc(r.estado)}">${r.estado === 'ENTREGADO' ? '✔ ENTREGADO' : '✏ BORRADOR'}</span></span><h2>${esc(r.id)}</h2></div><div class="rf-det-acc">` +
+  $('mu-detalle').innerHTML = `<div class="rf-det-cab"><div><span class="hint">Entrega de muestras <span class="mu-est ${esc(r.estado)}">${r.estado === 'ENTREGADO' ? '✔ ENTREGADO' : '✏ BORRADOR'}</span>${muChipDev(r)}</span><h2>${esc(r.id)}</h2></div><div class="rf-det-acc">` +
       (r.estado === 'BORRADOR' && dueno ? `<button type="button" class="btn btn-primary btn-sm" data-mu-det-continuar="${esc(r.id)}">✏ Continuar</button>` : '') +
       (r.estado === 'ENTREGADO' ? `<button type="button" class="btn btn-primary btn-sm" data-mu-det-cargo="${esc(r.id)}">📄 Cargo de entrega (PDF)</button>` : '') +
+      (r.estado === 'ENTREGADO' && muDevTotal(r) < r._und ? `<button type="button" class="btn btn-primary btn-sm mu-btn-dev" data-mu-det-devolver="${esc(r.id)}">↩ Recepcionar devolución</button>` : '') +
+      (r.estado === 'ENTREGADO' && (r.devoluciones || []).length ? `<button type="button" class="btn btn-primary btn-sm" data-mu-det-dev-pdf="${esc(r.id)}">📄 Entregado vs devuelto (PDF)</button>` : '') +
       `<button type="button" class="btn btn-ghost btn-sm" data-mu-det-excel="${esc(r.id)}">⬇ Excel</button>` +
       (muPuedeEliminar() ? `<button type="button" class="btn btn-ghost btn-sm" data-mu-det-eliminar="${esc(r.id)}" style="color:#8A332A;">🗑 Eliminar</button>` : '') + `</div></div>` +
     `<div class="rf-det-datos"><div><span>Entregado a</span><b>👤 ${esc(r.persona)}</b></div><div><span>Fecha</span><b>📅 ${esc(mmFechaTxt(r.fecha))}</b></div><div><span>Entrega</span><b>🧑‍💼 ${esc(r.usuario || '')}</b></div>` +
       `<div><span>Productos</span><b>${esc((r.items || []).length)}</b></div><div><span>Unidades</span><b>${esc(anFmt(r._und))}</b></div>` +
       (r.entregado_en ? `<div><span>Entregado</span><b>${esc(rfFechaTxt(r.entregado_en))}</b></div>` : '') + (r.observacion ? `<div><span>Observación</span><b>${esc(r.observacion)}</b></div>` : '') + `</div>` +
-    `<div class="mm-det-caja"><table><thead><tr><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>Fotos</th></tr></thead><tbody>` +
-      ((r.items || []).map(it=> `<tr><td><b>${esc(it.sku)}</b></td><td>${esc(it.descripcion || '')}</td><td class="num">${esc(anFmt(it.cantidad))}</td><td><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mu-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="4" class="hint">Sin productos.</td></tr>') +
+    `<div class="mm-det-caja"><table><thead><tr><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th>${(r.devoluciones || []).length ? '<th class="num">Devuelto</th><th class="num">Pendiente</th>' : ''}<th>Fotos</th></tr></thead><tbody>` +
+      ((r.items || []).map(it=> `<tr><td><b>${esc(it.sku)}</b></td><td>${esc(it.descripcion || '')}</td><td class="num">${esc(anFmt(it.cantidad))}</td>${(r.devoluciones || []).length ? `<td class="num"><b class="mu-verde">${esc(anFmt(muDevuelto(r, it.sku)))}</b></td><td class="num"><b class="${Number(it.cantidad) - muDevuelto(r, it.sku) > 0 ? 'mu-naranja' : ''}">${esc(anFmt(Math.max(0, Number(it.cantidad) - muDevuelto(r, it.sku))))}</b></td>` : ''}<td><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mu-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div></td></tr>`).join('') || '<tr><td colspan="4" class="hint">Sin productos.</td></tr>') +
       `</tbody></table></div>` +
-    (r.firma_recibe ? `<div class="mu-firma-det"><span class="hint">Firma de quien recibió</span><img src="${esc(r.firma_recibe)}" alt="Firma de ${esc(r.persona)}"><b>${esc(r.persona)}</b></div>` : '');
+    (r.firma_recibe ? `<div class="mu-firma-det"><span class="hint">Firma de quien recibió</span><img src="${esc(r.firma_recibe)}" alt="Firma de ${esc(r.persona)}"><b>${esc(r.persona)}</b></div>` : '') +
+    ((r.devoluciones || []).length ? `<h4 class="mu-dev-h">↩ Devoluciones (${esc(r.devoluciones.length)})</h4>` + r.devoluciones.map(d=> `<div class="mu-dev-it"><div><b>N° ${esc(d.n)}</b> · ${esc(rfFechaTxt(d.en))} · devolvió <b>${esc(d.devuelve || r.persona)}</b> · recibió ${esc(d.recibido_por || '')}${d.observacion ? `<br><span class="hint">📝 ${esc(d.observacion)}</span>` : ''}</div>` +
+      `<div class="mu-dev-prods">${(d.items || []).map(it=> `<span><b>${esc(it.sku)}</b> × ${esc(anFmt(it.cantidad))}</span><div class="rf-fotos">${(it.fotos || []).map(f=> `<div class="rf-thumb" data-mu-det-ver="${esc(f.url)}"><img src="${esc(f.url)}" alt="" loading="lazy"></div>`).join('')}</div>`).join('')}</div>` +
+      (d.firma_devuelve ? `<img class="mu-dev-firma" src="${esc(d.firma_devuelve)}" alt="Firma de quien devolvió">` : '') + `</div>`).join('') : '');
   $('mu-det-modal').hidden = false; document.body.classList.add('rf-modal-abierto');
 }
+// ---- Devolución de muestras (por registro): cuánto devuelve de cada producto, con foto, y firmas ----
+// Se pueden recibir varias devoluciones parciales; se lleva lo pendiente. Cada una queda en devoluciones[]
+// (fecha y hora, quién recibió, quién devolvió con su firma, observación y productos con sus fotos).
+let muDev = null, muDevFirmaVacia = true;
+const muDevuelto = (r, sku)=> (r.devoluciones || []).reduce((s, d)=> s + (d.items || []).filter(it=> it.sku === sku).reduce((t, it)=> t + (Number(it.cantidad) || 0), 0), 0);
+const muDevTotal = r=> (r.devoluciones || []).reduce((s, d)=> s + (d.items || []).reduce((t, it)=> t + (Number(it.cantidad) || 0), 0), 0);
+const muEstadoDev = r=> !(r.devoluciones || []).length ? '' : muDevTotal(r) >= r._und ? 'TOTAL' : 'PARCIAL';
+const muDevResTxt = ()=> `Devuelve ahora: ${anFmt(muDev.items.reduce((s, x)=> s + (Number(x.cant) || 0), 0))} und · pendiente antes de esta devolución: ${anFmt(muDev.items.reduce((s, x)=> s + x.pend, 0))} und`;
+function muDevAbrir(r){
+  muDev = { r, items: (r.items || []).map(it=>{ const ent = Number(it.cantidad) || 0, dev = muDevuelto(r, it.sku); return { sku: it.sku, descripcion: it.descripcion || '', ent, dev, pend: Math.max(0, ent - dev), cant: '', fotos: [] }; }) };
+  $('mu-dev-tit').textContent = `↩ Devolución de ${r.id}`; $('mu-dev-sub').textContent = `Devuelve: ${r.persona} · entregado el ${mmFechaTxt(r.fecha)}`;
+  $('mu-dev-obs').value = ''; showMsg('mu-dev-msg', 'ok', ''); muDevRender(); $('mu-dev-paso2').hidden = true; $('mu-dev-paso1').hidden = false; $('mu-dev-modal').hidden = false;
+}
+function muDevRender(){
+  $('mu-dev-items').innerHTML = muDev.items.map((it, i)=> `<tr data-mu-dev-i="${esc(i)}"><td><b>${esc(it.sku)}</b><br><span class="hint">${esc(it.descripcion)}</span></td><td class="num">${esc(anFmt(it.ent))}</td><td class="num">${esc(anFmt(it.dev))}</td><td class="num"><b>${esc(anFmt(it.pend))}</b></td>` +
+    `<td>${it.pend ? `<div class="mu-dev-cant"><input type="number" min="0" max="${esc(it.pend)}" step="1" inputmode="numeric" data-mu-dev-cant="${esc(i)}" value="${esc(it.cant)}" placeholder="0"><button type="button" class="btn btn-ghost btn-sm" data-mu-dev-todo="${esc(i)}" title="Devuelve todo lo pendiente">Todo</button></div>` : '<span class="hint">✔ completo</span>'}</td>` +
+    `<td><div class="rf-fotos mu-dev-fotos">${it.fotos.map((f, j)=> `<div class="rf-thumb${f.subiendo ? ' subiendo' : ''}${f.error ? ' error' : ''}" data-mu-dev-fid="${esc(f.id)}"><img src="${esc(f.url)}" alt=""><button type="button" class="rf-quitar" data-mu-dev-quitar="${esc(i)}" data-mu-dev-j="${esc(j)}" title="Quitar foto">✕</button></div>`).join('')}` +
+      (it.pend && Number(it.cant) > 0 ? `<button type="button" class="rf-add-foto" data-mu-dev-camara="${esc(i)}"><span>📷</span>${it.fotos.length ? 'Otra' : 'Foto'}</button>` : '') + `</div></td></tr>`).join('');
+  $('mu-dev-res').textContent = muDevResTxt();
+}
+function muDevCamara(i){
+  const it = muDev.items[i], r = muDev.r;
+  abrirCamara(`${r.id} · devolución de ${it.sku}`, 10 - it.fotos.length, f=>{
+    const nf = Object.assign(f, { id: 'md' + (++muFotoN), subiendo: true, error: false }); it.fotos.push(nf); muDevRender();
+    (async ()=>{ try{ const ref = storage.ref().child(`muestras/${r.id}/dev_${it.sku.replace(/[^A-Z0-9_-]/gi, '_')}_${Date.now()}.jpg`);
+      await ref.put(nf.blob, { contentType:'image/jpeg', cacheControl:'private, max-age=31536000' }); nf.remoto = await ref.getDownloadURL(); nf.path = ref.fullPath; nf.tam = nf.blob.size; }
+      catch(err){ console.error(err); nf.error = true; showToast('No se pudo subir una foto de la devolución.', 'err'); }
+      nf.subiendo = false; if(muDev) muDevRender(); })();
+  });
+}
+function muDevFirmaLimpiar(){ const cv = $('mu-dev-cv'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); muDevFirmaVacia = true; $('mu-dev-vacia').hidden = false; }
+function muDevSiguiente(){
+  const L = muDev.items.filter(it=> Number(it.cant) > 0);
+  const mal = muDev.items.find(it=> String(it.cant).trim() && (!Number.isInteger(Number(it.cant)) || Number(it.cant) < 0 || Number(it.cant) > it.pend));
+  if(mal){ showMsg('mu-dev-msg', 'err', `${mal.sku}: la cantidad devuelta debe ser un número entero entre 0 y ${anFmt(mal.pend)} (lo pendiente).`); return; }
+  if(!L.length){ showMsg('mu-dev-msg', 'err', 'Escribe cuánto devuelve de al menos un producto.'); return; }
+  if(L.some(it=> it.fotos.some(f=> f.subiendo))){ showMsg('mu-dev-msg', 'err', 'Espera a que terminen de subir las fotos.'); return; }
+  const sinFoto = L.find(it=> !it.fotos.some(f=> f.path)); if(sinFoto){ showMsg('mu-dev-msg', 'err', `${sinFoto.sku}: toma al menos una foto de lo devuelto.`); return; }
+  showMsg('mu-dev-msg', 'ok', ''); $('mu-dev-paso1').hidden = true; $('mu-dev-paso2').hidden = false;
+  $('mu-dev-quien').innerHTML = `Devuelve: <b>${esc(muDev.r.persona)}</b> · ${esc(L.length)} producto(s) · ${esc(anFmt(L.reduce((s, it)=> s + Number(it.cant), 0)))} und<br><span class="hint">Recibe en almacén: ${esc(currentUserAlias)}</span>`;
+  muDevFirmaLimpiar();
+  // Si quien devuelve es un usuario con firma guardada, sale por defecto.
+  const u = muUsuarioDe(muDev.r.persona); $('mu-dev-firma-nota').textContent = '';
+  if(u && u.firma){ const im = new Image(); im.onload = ()=>{ const cv = $('mu-dev-cv'), k = Math.min(cv.width / im.width, cv.height / im.height, 1), w = im.width * k, h = im.height * k;
+    cv.getContext('2d').drawImage(im, (cv.width - w) / 2, (cv.height - h) / 2, w, h); muDevFirmaVacia = false; $('mu-dev-vacia').hidden = true; $('mu-dev-firma-nota').textContent = `✍ Firma guardada de ${u.nombre}. Para que firme en pantalla, toca «Borrar firma».`; }; im.src = u.firma; }
+}
+(()=>{
+  const cv = $('mu-dev-cv'); let dib = false, ult = null;
+  const punto = e=>{ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', e=>{ dib = true; ult = punto(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+  cv.addEventListener('pointermove', e=>{ if(!dib) return; const p = punto(e), c = cv.getContext('2d');
+    c.strokeStyle = '#0d2a6b'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(ult[0], ult[1]); c.lineTo(p[0], p[1]); c.stroke();
+    ult = p; muDevFirmaVacia = false; $('mu-dev-vacia').hidden = true; });
+  const fin = ()=>{ dib = false; }; cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
+})();
+async function muDevConfirmar(){
+  if(muDevFirmaVacia){ showMsg('mu-dev-msg', 'err', 'Falta la firma de quien devuelve.'); return; }
+  const btn = $('btn-mu-dev-ok'); btn.disabled = true;
+  const r = muDev.r, ahora = new Date().toISOString();
+  const nueva = { n: 1, en: ahora, recibido_por: currentUserAlias, recibido_por_email: currentUserEmail, devuelve: r.persona, firma_devuelve: $('mu-dev-cv').toDataURL('image/png'), observacion: $('mu-dev-obs').value.trim(),
+    items: muDev.items.filter(it=> Number(it.cant) > 0).map(it=> ({ sku: it.sku, descripcion: it.descripcion, cantidad: Number(it.cant), fotos: it.fotos.filter(f=> f.path).map(f=> ({ url: f.remoto, path: f.path, tam: f.tam || 0 })) })) };
+  try{
+    let devs = null, und = 0;
+    await db.runTransaction(async tx=>{
+      const ref = muestrasRef.doc(r.id), snap = await tx.get(ref); if(!snap.exists) throw new Error('el registro ya no existe');
+      const d = snap.data(); if(d.estado !== 'ENTREGADO') throw new Error('el registro no está entregado');
+      und = (d.items || []).reduce((s, it)=> s + (Number(it.cantidad) || 0), 0);
+      nueva.items.forEach(it=>{ const ent = (d.items || []).filter(x=> x.sku === it.sku).reduce((s, x)=> s + (Number(x.cantidad) || 0), 0);
+        if(muDevuelto(d, it.sku) + it.cantidad > ent) throw new Error(`${it.sku}: se devolvería más de lo entregado (otra devolución se registró antes)`); });
+      nueva.n = (d.devoluciones || []).length + 1; devs = [...(d.devoluciones || []), nueva];
+      const tot = devs.reduce((s, x)=> s + (x.items || []).reduce((t, it)=> t + (Number(it.cantidad) || 0), 0), 0);
+      tx.update(ref, { devoluciones: devs, devuelto_total: tot, estado_devolucion: tot >= und ? 'TOTAL' : 'PARCIAL', actualizado_en: ahora });
+    });
+    r.devoluciones = devs; r.devuelto_total = muDevTotal(r); r.estado_devolucion = muEstadoDev(r);
+    await logAccion('muestras_devolucion', { detalle: `${r.id} · devuelve ${r.persona}: ${nueva.items.map(it=> `${it.sku} ${it.cantidad}`).join(', ')} · ${r.estado_devolucion === 'TOTAL' ? 'devolución completa' : 'devolución parcial'}` });
+    $('mu-dev-modal').hidden = true; muDev = null; muAbrir(r.id); renderMuLista();
+    showToast(`Devolución registrada en ${r.id}${r.estado_devolucion === 'TOTAL' ? ': todo devuelto.' : ' (parcial).'}`, 'ok');
+  }catch(err){ console.error(err); showMsg('mu-dev-msg', 'err', 'No se pudo registrar la devolución: ' + err.message); }
+  finally{ btn.disabled = false; }
+}
+function muDevCancelar(){
+  if(muDev) muDev.items.forEach(it=> it.fotos.forEach(f=>{ if(f.path) storage.ref().child(f.path).delete().catch(()=>{}); if(f.blob) URL.revokeObjectURL(f.url); }));
+  muDev = null; $('mu-dev-modal').hidden = true;
+}
+$('mu-dev-modal').addEventListener('input', e=>{
+  const c = e.target.closest('[data-mu-dev-cant]'); if(!c || !muDev) return;
+  const i = Number(c.dataset.muDevCant), it = muDev.items[i], antes = Number(it.cant) > 0; it.cant = c.value;
+  if(antes !== Number(it.cant) > 0){ muDevRender(); const n = document.querySelector(`[data-mu-dev-cant="${i}"]`); if(n){ n.focus(); } }
+  else $('mu-dev-res').textContent = muDevResTxt();
+});
+$('mu-dev-modal').addEventListener('click', e=>{
+  if(e.target.closest('#btn-mu-dev-cancelar') || e.target.closest('#btn-mu-dev-cancelar2')){ muDevCancelar(); return; }
+  if(!muDev) return;
+  const td = e.target.closest('[data-mu-dev-todo]'); if(td){ const it = muDev.items[Number(td.dataset.muDevTodo)]; it.cant = String(it.pend); muDevRender(); return; }
+  const cam = e.target.closest('[data-mu-dev-camara]'); if(cam){ muDevCamara(Number(cam.dataset.muDevCamara)); return; }
+  const q = e.target.closest('[data-mu-dev-quitar]'); if(q){ const [f] = muDev.items[Number(q.dataset.muDevQuitar)].fotos.splice(Number(q.dataset.muDevJ), 1); if(f && f.path) storage.ref().child(f.path).delete().catch(()=>{}); muDevRender(); return; }
+  if(e.target.closest('#btn-mu-dev-sig')){ muDevSiguiente(); return; }
+  if(e.target.closest('#btn-mu-dev-atras')){ $('mu-dev-paso2').hidden = true; $('mu-dev-paso1').hidden = false; return; }
+  if(e.target.closest('#btn-mu-dev-borrar')){ muDevFirmaLimpiar(); $('mu-dev-firma-nota').textContent = ''; return; }
+  if(e.target.closest('#btn-mu-dev-ok')) muDevConfirmar();
+});
+// ---- PDF «Entregado vs devuelto»: por producto lo entregado, lo devuelto y lo pendiente, con fotos de ambos,
+// el detalle de cada devolución y las firmas de la entrega y de la última devolución. ----
+async function muDevolucionPdf(r){
+  const btns = [...document.querySelectorAll(`[data-mu-det-dev-pdf="${CSS.escape(r.id)}"]`)], txts = btns.map(b=> b.textContent); btns.forEach(b=>{ b.disabled = true; });
+  const avance = t=> btns.forEach(b=>{ b.textContent = t; });
+  try{
+    const items = (r.items || []).map((it, i)=>{ const ent = Number(it.cantidad) || 0, dev = muDevuelto(r, it.sku), fd = (r.devoluciones || []).flatMap(d=> (d.items || []).filter(x=> x.sku === it.sku).flatMap(x=> (x.fotos || []).map(f=> f.url)));
+      return { n: i + 1, sku: it.sku, desc: it.descripcion || '', ent, dev, pend: Math.max(0, ent - dev), fe: ((it.fotos || [])[0] || {}).url, fd: fd[fd.length - 1] }; });
+    const urls = [...new Set(items.flatMap(x=> [x.fe, x.fd]).filter(Boolean))], minis = new Map(); let k = 0;
+    for(const u of urls){ avance(`⏳ Fotos ${++k} de ${urls.length}…`); try{ minis.set(u, await mmImagenMini(u)); }catch(e){ console.warn('Foto no disponible:', u, e); } }
+    avance('⏳ Armando PDF…');
+    const firmas = await mmRepFirmas(), fEnt = firmas.get(r.entregado_por_email || r.usuario_email) || {};
+    const doc = new jspdf.jsPDF({ unit:'pt', format:'a4', orientation:'portrait' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 32;
+    const AZUL = [27, 42, 74], GRIS = [110, 118, 130], VERDE = [29, 107, 63], NARANJA = [196, 82, 10];
+    const ent = items.reduce((s, x)=> s + x.ent, 0), dev = items.reduce((s, x)=> s + x.dev, 0), pend = Math.max(0, ent - dev);
+    const est = pend <= 0 ? 'DEVOLUCIÓN COMPLETA' : dev ? 'DEVOLUCIÓN PARCIAL' : 'SIN DEVOLUCIÓN';
+    const cuando = iso=> iso ? new Date(iso).toLocaleString('es-PE', { dateStyle:'short', timeStyle:'short' }) : '';
+    doc.setFillColor(...AZUL); doc.rect(0, 0, W, 64, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('MUESTRAS: ENTREGADO VS DEVUELTO', m, 30);
+    doc.setFontSize(11); doc.text(est, m, 47);
+    const lh = 40, lw = lh * MM_LOGO_W / MM_LOGO_H; doc.addImage(MM_LOGO, 'PNG', W - m - lw, (64 - lh) / 2, lw, lh);
+    const xf = W - m - lw - 16;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(`N° ${r.id}`, xf, 30, { align:'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(`Emitido: ${cuando(new Date().toISOString())}`, xf, 47, { align:'right' });
+    doc.setTextColor(0);
+    const datos = [['Entregado a', r.persona], ['Entregado por', `${fEnt.nombre || r.entregado_por || r.usuario || ''}${fEnt.puesto ? ' - ' + fEnt.puesto : ''}`], ['Fecha de entrega', cuando(r.entregado_en) || mmFechaTxt(r.fecha)]];
+    if(r.observacion) datos.push(['Observación', r.observacion]);
+    doc.autoTable({ startY: 76, body: datos.map(([a, b])=> [a, mmPdfTxt(b)]), theme:'plain', styles:{ fontSize: 10, cellPadding: 3 }, columnStyles:{ 0:{ fontStyle:'bold', cellWidth: 100, textColor: GRIS } }, margin:{ left: m, right: m } });
+    let y = doc.lastAutoTable.finalY + 8; const kw = (W - 2 * m - 2 * 10) / 3;
+    [['Entregado', ent, AZUL], ['Devuelto', dev, VERDE], ['Pendiente', pend, pend ? NARANJA : VERDE]].forEach(([t, v, col], i)=>{ const x = m + i * (kw + 10);
+      doc.setFillColor(244, 246, 250); doc.setDrawColor(205, 211, 220); doc.roundedRect(x, y, kw, 44, 5, 5, 'FD');
+      doc.setFontSize(8.5); doc.setTextColor(...GRIS); doc.setFont('helvetica', 'normal'); doc.text(t.toUpperCase(), x + kw / 2, y + 14, { align:'center' });
+      doc.setFontSize(16); doc.setTextColor(...col); doc.setFont('helvetica', 'bold'); doc.text(anFmt(v) + ' und', x + kw / 2, y + 34, { align:'center' }); });
+    doc.setTextColor(0); y += 58;
+    const FOTO = 40, estilo = { styles:{ fontSize: 8.5, cellPadding: 3.5, valign:'middle', lineColor:[215, 220, 228], lineWidth: 0.5 }, headStyles:{ fillColor: AZUL, textColor: 255, halign:'center', fontStyle:'bold' }, alternateRowStyles:{ fillColor:[248, 249, 251] }, margin:{ left: m, right: m, top: 40, bottom: 40 } };
+    doc.autoTable(Object.assign({ startY: y, head: [['N°', 'Foto entrega', 'Código', 'Descripción', 'Entregado', 'Devuelto', 'Pendiente', 'Foto devolución']],
+      body: items.map(x=> [x.n, '', x.sku, mmPdfTxt(x.desc), anFmt(x.ent), anFmt(x.dev), anFmt(x.pend), '']),
+      foot: [['', '', '', { content: 'TOTAL', styles:{ halign:'right' } }, { content: anFmt(ent), styles:{ halign:'right' } }, { content: anFmt(dev), styles:{ halign:'right' } }, { content: anFmt(pend), styles:{ halign:'right' } }, '']], footStyles:{ fillColor:[234, 238, 245], textColor: 0, fontStyle:'bold' },
+      columnStyles:{ 0:{ cellWidth: 22, halign:'center' }, 1:{ cellWidth: FOTO + 12, minCellHeight: FOTO + 8 }, 2:{ cellWidth: 62, fontStyle:'bold' }, 3:{ cellWidth: 'auto' }, 4:{ cellWidth: 52, halign:'right' }, 5:{ cellWidth: 50, halign:'right', textColor: VERDE, fontStyle:'bold' }, 6:{ cellWidth: 54, halign:'right', fontStyle:'bold' }, 7:{ cellWidth: FOTO + 16 } },
+      didParseCell: d=>{ if(d.section === 'body' && d.column.index === 6 && items[d.row.index] && items[d.row.index].pend > 0) d.cell.styles.textColor = NARANJA; },
+      didDrawCell: d=>{ if(d.section !== 'body' || (d.column.index !== 1 && d.column.index !== 7)) return; const x = items[d.row.index], im = x && minis.get(d.column.index === 1 ? x.fe : x.fd); if(!im) return;
+        const e = Math.min(FOTO / im.w, FOTO / im.h), w = im.w * e, h = im.h * e; doc.addImage(im.data, 'JPEG', d.cell.x + (d.cell.width - w) / 2, d.cell.y + (d.cell.height - h) / 2, w, h); } }, estilo));
+    const D = r.devoluciones || [];
+    y = doc.lastAutoTable.finalY + 16; if(y > H - 120){ doc.addPage(); y = 50; }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Devoluciones registradas', m, y);
+    doc.autoTable(Object.assign({ startY: y + 6, head: [['N°', 'Fecha y hora', 'Devolvió', 'Recibió en almacén', 'Productos devueltos', 'Observación']],
+      body: D.length ? D.map(d=> [d.n, cuando(d.en), mmPdfTxt(d.devuelve || r.persona), mmPdfTxt(d.recibido_por || ''), mmPdfTxt((d.items || []).map(it=> `${it.sku} x ${anFmt(it.cantidad)}`).join(', ')), mmPdfTxt(d.observacion || '')]) : [['', '', 'Todavía no hay devoluciones', '', '', '']],
+      columnStyles:{ 0:{ cellWidth: 24, halign:'center' }, 1:{ cellWidth: 78 }, 2:{ cellWidth: 90 }, 3:{ cellWidth: 90 } } }, estilo));
+    // Firmas: la entrega (entregó / recibió) y la última devolución (devolvió / recibió en almacén).
+    const ult = D[D.length - 1], fRec = ult ? (firmas.get(ult.recibido_por_email) || {}) : {};
+    const pares = [['ENTREGA', [{ rol: 'ENTREGADO POR', nombre: fEnt.nombre || r.entregado_por || r.usuario || '', puesto: fEnt.puesto || '', firma: fEnt.firma || '' }, { rol: 'RECIBIDO POR', nombre: r.persona, puesto: '', firma: r.firma_recibe || '' }]]];
+    if(ult) pares.push([`DEVOLUCIÓN${D.length > 1 ? ` N° ${ult.n} (la última)` : ''} · ${cuando(ult.en)}`, [{ rol: 'DEVUELTO POR', nombre: ult.devuelve || r.persona, puesto: '', firma: ult.firma_devuelve || '' }, { rol: 'RECIBIDO EN ALMACÉN POR', nombre: fRec.nombre || ult.recibido_por || '', puesto: fRec.puesto || '', firma: fRec.firma || '' }]]);
+    const fw = (W - 2 * m - 40) / 2; y = doc.lastAutoTable.finalY + 26;
+    if(y + pares.length * 118 > H - 40){ doc.addPage(); y = 56; }
+    pares.forEach(([tit, fs])=>{
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...AZUL); doc.text(mmPdfTxt(tit), m, y); y += 12;
+      fs.forEach((f, i)=>{ const x = m + i * (fw + 40);
+        doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(...GRIS); doc.text(mmPdfTxt(f.rol), x + fw / 2, y, { align:'center' });
+        if(f.firma){ try{ const ip = doc.getImageProperties(f.firma), e = Math.min((fw - 20) / ip.width, 52 / ip.height), w = ip.width * e, h = ip.height * e; doc.addImage(f.firma, 'PNG', x + (fw - w) / 2, y + 62 - h, w, h); }catch(e){ console.warn('Firma inválida', e); } }
+        doc.setDrawColor(60); doc.setLineWidth(0.8); doc.line(x + 8, y + 66, x + fw - 8, y + 66);
+        doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.text(mmPdfTxt(f.nombre) || ' ', x + fw / 2, y + 79, { align:'center', maxWidth: fw - 6 });
+        if(f.puesto){ doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS); doc.text(mmPdfTxt(f.puesto), x + fw / 2, y + 90, { align:'center', maxWidth: fw - 6 }); } });
+      y += 118;
+    });
+    const np = doc.getNumberOfPages();
+    for(let i = 1; i <= np; i++){ doc.setPage(i); doc.setDrawColor(215, 220, 228); doc.setLineWidth(0.5); doc.line(m, H - 26, W - m, H - 26);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+      doc.text(mmPdfTxt(`Muestras entregado vs devuelto · ${r.id} · ${r.persona}`), m, H - 14, { maxWidth: W - 2 * m - 70 }); doc.text(`Pág. ${i} de ${np}`, W - m, H - 14, { align:'right' }); }
+    doc.setProperties({ title: `Muestras entregado vs devuelto ${r.id}` });
+    doc.save(`muestras_devolucion_${r.id}.pdf`);
+    logAccion('muestras_devolucion_pdf', { detalle: `${r.id} · ${r.persona} · entregado ${ent}, devuelto ${dev}, pendiente ${pend}` });
+  }catch(err){ console.error(err); showToast('No se pudo armar el PDF: ' + (err.message || err), 'err'); }
+  finally{ btns.forEach((b, i)=>{ b.disabled = false; b.textContent = txts[i]; }); }
+}
+
 function muCerrarDetalle(){ if($('mu-det-modal') && !$('mu-det-modal').hidden){ $('mu-det-modal').hidden = true; document.body.classList.remove('rf-modal-abierto'); } }
 async function muEliminar(id){
   const r = muLista.find(x=> x.id === id); if(!r || !muPuedeEliminar()) return;
@@ -22221,8 +22452,8 @@ async function muEliminar(id){
 }
 function muExcel(L, nombre){
   if(!L.length){ showToast('No hay entregas para exportar con estos filtros.', 'err'); return; }
-  const filas = L.flatMap(r=> (r.items || []).map(it=> ({ 'Registro': r.id, 'Estado': r.estado, 'Fecha': rfExcelFecha(r.fecha ? r.fecha + 'T12:00:00' : ''), 'Entregado a': r.persona, 'Entregado por': r.usuario || '', 'Código': it.sku, 'Descripción': it.descripcion || '', 'Cantidad': Number(it.cantidad) || 0, 'N° fotos': (it.fotos || []).length, 'Observación': r.observacion || '', 'Hora de entrega': rfExcelHora(r.entregado_en) })));
-  const ws = XLSX.utils.json_to_sheet(filas.length ? filas : [{ 'Registro': '' }]); ws['!cols'] = [12, 12, 12, 30, 20, 16, 44, 10, 9, 30, 12].map(w=> ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] }; rfExcelFormatoFechas(ws, ['Fecha']);
+  const filas = L.flatMap(r=> (r.items || []).map(it=> ({ 'Registro': r.id, 'Estado': r.estado, 'Fecha': rfExcelFecha(r.fecha ? r.fecha + 'T12:00:00' : ''), 'Entregado a': r.persona, 'Entregado por': r.usuario || '', 'Código': it.sku, 'Descripción': it.descripcion || '', 'Cantidad': Number(it.cantidad) || 0, 'Devuelto': muDevuelto(r, it.sku), 'Pendiente': Math.max(0, (Number(it.cantidad) || 0) - muDevuelto(r, it.sku)), 'N° fotos': (it.fotos || []).length, 'Observación': r.observacion || '', 'Hora de entrega': rfExcelHora(r.entregado_en) })));
+  const ws = XLSX.utils.json_to_sheet(filas.length ? filas : [{ 'Registro': '' }]); ws['!cols'] = [12, 12, 12, 30, 20, 16, 44, 10, 10, 10, 9, 30, 12].map(w=> ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] }; rfExcelFormatoFechas(ws, ['Fecha']);
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Muestras'); XLSX.writeFile(wb, nombre);
   logAccion('muestras_exportado', { detalle: `Excel de muestras: ${L.length} entrega(s), ${filas.length} fila(s)` });
   showToast(`Excel con ${L.length} entrega(s).`, 'ok');
@@ -22297,6 +22528,8 @@ $('mu-det-modal').addEventListener('click', e=>{
   const ver = e.target.closest('[data-mu-det-ver]'); if(ver && r){ rfVerFoto(ver.dataset.muDetVer, '', (r.items || []).flatMap(it=> (it.fotos || []).map((f, j)=> ({ url: f.url, pie: `${r.id} · ${it.sku} · ${it.descripcion || ''} (foto ${j + 1})` })))); return; }
   const co = e.target.closest('[data-mu-det-continuar]'); if(co){ muCerrarDetalle(); muContinuar(co.dataset.muDetContinuar); return; }
   const cg = e.target.closest('[data-mu-det-cargo]'); if(cg && r){ muCargoPdf(r); return; }
+  const dv = e.target.closest('[data-mu-det-devolver]'); if(dv && r){ muDevAbrir(r); return; }
+  const dp = e.target.closest('[data-mu-det-dev-pdf]'); if(dp && r){ muDevolucionPdf(r); return; }
   const xl = e.target.closest('[data-mu-det-excel]'); if(xl && r){ muExcel([r], `muestras_${r.id}.xlsx`); return; }
   const el = e.target.closest('[data-mu-det-eliminar]'); if(el) muEliminar(el.dataset.muDetEliminar);
 });
@@ -22820,6 +23053,20 @@ function renderUsLista(){
     : '<div class="hint">Sin usuarios que coincidan.</div>';
 }
 // Cualquier falla (leer, ordenar o dibujar) o una espera larga se muestra con su motivo y un botón para reintentar.
+// Directorio de usuarios para toda la app (lo leen todos; la colección usuarios solo la lee el admin):
+// la ficha de firmas/{correo} de cada usuario con su nombre. Al abrir Usuarios se crean las que falten y
+// se marcan como inactivas las de usuarios que ya no existen (en Muestras se sugieren solo los activos).
+async function usDirectorio(){
+  if(!currentPermisos.admin) return;
+  try{
+    const fs = new Map((await firmasRef.get()).docs.map(d=> [d.id, d.data()])), batch = db.batch(); let n = 0;
+    usLista.forEach(u=>{ const f = fs.get(u.id), nombre = u.alias || u.id;
+      if(!f){ batch.set(firmasRef.doc(u.id), { email: u.id, nombre, puesto: '', jefe_almacen: false, activo: true }); n++; }
+      else if(f.activo === false || (!f.nombre && nombre)){ batch.set(firmasRef.doc(u.id), { activo: true, nombre: f.nombre || nombre }, { merge: true }); n++; } });
+    fs.forEach((f, email)=>{ if(f.activo !== false && !usLista.some(u=> u.id === email)){ batch.set(firmasRef.doc(email), { activo: false }, { merge: true }); n++; } });
+    if(n) await batch.commit();
+  }catch(err){ console.warn('Directorio de usuarios:', err); }
+}
 async function cargarUsuarios(){
   $('us-lista').innerHTML = '<div class="hint">Cargando…</div>';
   try{
@@ -22827,6 +23074,7 @@ async function cargarUsuarios(){
     const snap = await Promise.race([usuariosRef.get(), espera]);
     usLista = snap.docs.map(d=> Object.assign({ id: d.id }, d.data())).sort((a, b)=> String(a.alias || a.id).localeCompare(String(b.alias || b.id)));
     renderUsLista();
+    usDirectorio();
   }catch(err){
     console.error(err);
     $('us-lista').innerHTML = `<div class="hint">⚠ No se pudo cargar la lista de usuarios: ${esc((err.code ? err.code + ' · ' : '') + (err.message || err))}</div><button type="button" class="btn btn-ghost btn-sm" id="btn-us-reintentar" style="margin-top:8px;">↻ Reintentar</button>`;
@@ -22865,7 +23113,7 @@ async function usFirmaCargar(email){
 }
 // Se guarda junto con los permisos. Solo hay un Jefe de almacén: al marcarlo, se le quita a los demás.
 async function usFirmaGuardar(email, alias){
-  const datos = { email, nombre: alias || email, puesto: $('us-puesto').value.trim().toUpperCase(), jefe_almacen: $('us-jefe').checked, actualizado_por: currentUserAlias, actualizado_en: new Date().toISOString() };
+  const datos = { email, nombre: alias || email, activo: true, puesto: $('us-puesto').value.trim().toUpperCase(), jefe_almacen: $('us-jefe').checked, actualizado_por: currentUserAlias, actualizado_en: new Date().toISOString() };
   if(usFirmaCambio) datos.firma = usFirmaVacia ? firebase.firestore.FieldValue.delete() : $('us-firma-cv').toDataURL('image/png');
   await firmasRef.doc(email).set(datos, { merge: true });
   if(datos.jefe_almacen){ const otros = (await firmasRef.where('jefe_almacen', '==', true).get()).docs.filter(d=> d.id !== email);
@@ -22891,6 +23139,7 @@ async function usEliminar(){
   $('btn-eliminar-usuario').disabled = true;
   try{
     await usuariosRef.doc(email).delete();
+    firmasRef.doc(email).set({ activo: false }, { merge: true }).catch(err=> console.warn('Firma del usuario eliminado:', err));
     await logAccion('usuario_eliminado', { detalle: `Usuario ${email}${u.alias ? ' (' + u.alias + ')' : ''} eliminado` });
     limpiarFormularioUsuario(); await cargarUsuarios(); usModoEditor(false);
     showMsg('us-msg', 'ok', `Usuario ${email} eliminado: ya no puede entrar. Si quieres borrar también su cuenta de acceso: Firebase Console → Authentication.`);
