@@ -33,6 +33,11 @@ const firmar = async (page, sel)=>{
   await page.evaluate(async email=>{
     await productosRef.doc('P100').set({ descripcion:'PELOTA ROJA', costo: 1 });
     await usuariosRef.doc('yolanda@ejemplo.com').set({ email:'yolanda@ejemplo.com', alias:'YOLANDA', permisos:{ muestras:true } });
+    await usuariosRef.doc('pedro@ejemplo.com').set({ email:'pedro@ejemplo.com', alias:'PEDRO RÍOS', permisos:{ muestras:true } });
+    // YOLANDA tiene firma guardada (Usuarios → ⑤); un usuario que ya no existe queda como ficha antigua.
+    await firmasRef.doc('yolanda@ejemplo.com').set({ email:'yolanda@ejemplo.com', nombre:'YOLANDA', puesto:'ASISTENTE', jefe_almacen:false,
+      firma: (()=>{ const cv = document.createElement('canvas'); cv.width = 300; cv.height = 100; const c = cv.getContext('2d'); c.strokeStyle = '#000'; c.lineWidth = 4; c.beginPath(); c.moveTo(20, 50); c.lineTo(280, 60); c.stroke(); return cv.toDataURL('image/png'); })() });
+    await firmasRef.doc('antiguo@ejemplo.com').set({ email:'antiguo@ejemplo.com', nombre:'EX USUARIO', puesto:'', jefe_almacen:false });
     await firmasRef.doc(email).set({ email, nombre:'ADMINISTRADOR', puesto:'SUPERVISOR', jefe_almacen:false,
       firma: (()=>{ const cv = document.createElement('canvas'); cv.width = 300; cv.height = 100; const c = cv.getContext('2d'); c.strokeStyle = '#0d2a6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(20, 70); c.bezierCurveTo(80, 0, 140, 110, 280, 30); c.stroke(); return cv.toDataURL('image/png'); })() });
   }, ADMIN.email);
@@ -125,6 +130,28 @@ const firmar = async (page, sel)=>{
   const xl = path.join(__dirname, 'salida', 'muestras.xlsx'); await dl.saveAs(xl);
   const filas = XLSX.utils.sheet_to_json(XLSX.readFile(xl).Sheets['Muestras']);
   verificar(filas.length === 2 && filas[0]['Entregado a'] === 'JUAN PÉREZ GÓMEZ' && filas[1]['Código'] === 'X-9' && filas[1]['Cantidad'] === 2, `Excel: ${filas.length} fila(s) con persona, código y cantidad`);
+  // Al abrir Usuarios (admin) se arma el directorio: PEDRO RÍOS (sin ficha) se agrega y EX USUARIO queda inactivo.
+  await page.evaluate(()=> switchTab('usuarios'));
+  await page.waitForFunction(async ()=>{ const a = (await firmasRef.doc('pedro@ejemplo.com').get()).data(), b = (await firmasRef.doc('antiguo@ejemplo.com').get()).data(); return a && a.nombre === 'PEDRO RÍOS' && b.activo === false; }, null, { timeout: 15000 });
+  // «Entregar a» sugiere los usuarios activos (con su puesto y si tienen firma) y las personas anteriores.
+  await page.evaluate(()=>{ switchTab('muestras'); setMuSubtab('nuevo'); });
+  await page.waitForFunction(()=> [...$('mu-personas-dl').options].some(o=> o.value === 'PEDRO RÍOS'), null, { timeout: 10000 });
+  const ops = await page.evaluate(()=> [...$('mu-personas-dl').options].map(o=> o.value + ' = ' + o.textContent));
+  verificar(ops.includes('YOLANDA = Usuario · ASISTENTE · ✍ firma guardada') && ops.includes('PEDRO RÍOS = Usuario') && ops.includes('JUAN PÉREZ GÓMEZ = Entregas anteriores') && !ops.some(o=> /EX USUARIO/.test(o)),
+    `«Entregar a» sugiere usuarios activos y personas anteriores: ${ops.join(' | ')}`);
+  // Entrega a un usuario con firma guardada: su firma sale por defecto y se confirma sin dibujar.
+  await page.fill('#mu-persona', 'yolanda'); await page.click('#btn-mu-iniciar');
+  await page.waitForFunction(()=> !$('mu-form').hidden && $('mu-bar-corr').textContent === 'MU-00002', null, { timeout: 10000 });
+  await producto(0, 'P100', 1);
+  await page.click('#btn-mu-firmar');
+  await page.waitForFunction(()=> !$('mu-firma-modal').hidden && !muFirmaVacia, null, { timeout: 10000 });
+  const nota = await page.textContent('#mu-firma-nota');
+  await page.screenshot({ path: path.join(__dirname, 'salida', 'muestras_firma_usuario.png') });
+  await page.click('#btn-mu-firma-ok');
+  await page.waitForFunction(()=> !$('mu-ok').hidden, null, { timeout: 10000 });
+  const mu2 = await page.evaluate(async ()=> (await muestrasRef.doc('MU-00002').get()).data());
+  verificar(/Firma guardada de YOLANDA/.test(nota) && mu2.estado === 'ENTREGADO' && mu2.persona === 'YOLANDA' && mu2.persona_email === 'yolanda@ejemplo.com' && /^data:image\/png/.test(mu2.firma_recibe || ''),
+    `Entrega a un usuario: su firma guardada sale por defecto («${nota.trim()}») y queda en el cargo`);
   verificar(!errores.length, 'Sin errores de JavaScript (admin)' + (errores.length ? ': ' + errores.join(' | ') : ''));
   await browser.close();
 
@@ -134,6 +161,7 @@ const firmar = async (page, sel)=>{
   await page.evaluate(()=> switchTab('muestras')); await page.evaluate(()=> setMuSubtab('nuevo'));
   await page.waitForFunction(()=> [...$('mu-personas-dl').options].some(o=> o.value === 'JUAN PÉREZ GÓMEZ'), null, { timeout: 10000 });
   await page.evaluate(()=> setMuSubtab('lista'));
+  await page.evaluate(()=>{ $('mu-desde').value = $('mu-hasta').value = ''; renderMuLista(); });
   await page.waitForFunction(()=> !!document.querySelector('#mu-lista [data-mu-abrir="MU-00001"]'), null, { timeout: 10000 });
   const yol = await page.evaluate(()=> ({ eliminar: (muAbrir('MU-00001'), !!document.querySelector('[data-mu-det-eliminar]')), cargo: !!document.querySelector('[data-mu-det-cargo]') }));
   verificar(!yol.eliminar && yol.cargo, 'Otro usuario ve la entrega del admin y puede bajar su cargo (sin permiso para eliminarla); la persona se sugiere al iniciar');
