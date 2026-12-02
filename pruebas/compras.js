@@ -77,6 +77,9 @@ const tsv = filas=> filas.map(f=> f.map(c=> /[\t\n"]/.test(c) ? '"' + c.replace(
   await page.fill('#cmp-numero', 'oc-100');
   await page.click('#btn-cmp-guardar');
   await page.waitForFunction(()=> /Guardado! COM-00002/.test($('cmp-msg').textContent), null, { timeout: 20000 });
+  // La compra pasa su costo unitario al Maestro de costos, con su historial (origen «Compra COM-00002 (N° OC-100)»).
+  const mc = await page.evaluate(async ()=>{ const h = (await costosHistRef.where('sku', '==', 'X-1917').get()).docs.map(d=> d.data()); return { costo: (productos['X-1917'] || {}).costo, h: h.map(x=> x.a + ' ' + x.origen).join() }; });
+  verificar(mc.costo === 2.4 && /^2\.4 Compra COM-00002 \(N° OC-100\)$/.test(mc.h), `Guardar la compra actualiza el Maestro de costos: X-1917 = ${mc.costo} (${mc.h})`);
   const bd = await page.evaluate(async ()=>{
     const it = (await comprasItemsRef.where('carga_correlativo','==','COM-00002').get()).docs.map(d=> d.data()).sort((a,b)=> a.orden - b.orden);
     return { n: it.length, p: it[0], s3: it[2].sku, peso2: it[1].peso_kg, cab: (await comprasCargasRef.doc('COM-00002').get()).data(),

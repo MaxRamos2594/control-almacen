@@ -165,10 +165,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Historial del Maestro de costos: se agregan cambios, nunca se modifican ni borran.
+    match /costos_historial/{id} {
+      allow read, create: if registered();
+      allow update, delete: if false;
+    }
+
     // Resto de colecciones de la app: cualquier usuario registrado.
     match /{coleccion}/{id} {
       allow read, write: if registered()
-        && !(coleccion in ['usuarios', 'movimientos', 'kardex', 'participantes_maestro', 'registros_foto', 'saldos_traslados', 'saldos_cajas', 'merma_traslados', 'merma_cajas', 'recepciones', 'firmas']);
+        && !(coleccion in ['usuarios', 'movimientos', 'kardex', 'participantes_maestro', 'registros_foto', 'saldos_traslados', 'saldos_cajas', 'merma_traslados', 'merma_cajas', 'recepciones', 'firmas', 'costos_historial']);
     }
   }
 }

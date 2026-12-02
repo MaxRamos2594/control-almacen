@@ -233,10 +233,13 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   const rep = await page.evaluate(()=> ({ fecha: $('mm-rep-fecha').value === mmHoy(), camps: [...document.querySelectorAll('[data-mm-rep-camp]')].map(x=> x.dataset.mmRepCamp + ':' + x.checked).join() }));
   verificar(rep.fecha && rep.camps === 'NAVIDAD 2026:true', `El reporte se abre con la fecha de hoy y sus campañas marcadas (${rep.camps})`);
   await page.waitForFunction(()=> /Costos:/.test($('mm-rep-costos').textContent), null, { timeout: 10000 });
+  // X-9 recibe su costo en el Maestro de costos (S/ 2.50): el reporte lo toma de ahí.
+  await page.evaluate(()=> costoGuardar([{ sku:'X-9', descripcion:'CAJA AZUL', costo: 2.5 }], 'Prueba'));
+  await page.evaluate(()=> mmRepCampanas());
   await page.click('#btn-mm-rep-ver-costos');
   const costos = await page.evaluate(()=> $('mm-rep-costos').innerText.replace(/\s+/g, ' '));
-  verificar(/1 de Compras de la campaña/.test(costos) && /1 de Productos/.test(costos) && /X-9 S\/ 2[.,]50 Compras COM-00001/.test(costos) && /P100 S\/ 1[.,]00 Productos/.test(costos),
-    `El reporte busca el costo en Compras de la campaña y luego en Productos, y muestra de dónde sale: ${costos}`);
+  verificar(/2 de Maestro de costos/.test(costos) && /X-9 S\/ 2[.,]50 Maestro de costos/.test(costos) && /P100 S\/ 1[.,]00 Maestro de costos/.test(costos),
+    `El reporte toma el costo del Maestro de costos y muestra de dónde sale: ${costos}`);
   await page.screenshot({ path: path.join(__dirname, 'salida', 'merma_reporte_ventana.png') });
   const pdfR = await page.evaluate(async ()=>{
     const { jsPDF } = window.jspdf, saveOrig = jsPDF.API.save; let b64 = '', nombre = '';
