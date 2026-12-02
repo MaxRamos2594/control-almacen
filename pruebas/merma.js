@@ -33,6 +33,10 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
     // Compra asignada a la campaña NAVIDAD 2026 (CAMP-0001): X-9 a S/ 2.50 (no está en Productos).
     await campanaRegistrosRef.doc('CAMP-0001').set({ correlativo:'CAMP-0001', campana:'Navidad 2026', estado:'ACTIVO', fecha_carga: firebase.firestore.Timestamp.now() });
     await comprasCargasRef.doc('COM-00001').set({ correlativo:'COM-00001', estado:'ACTIVO', campanas:['CAMP-0001'], filas: 1 });
+    // Reparto de campañas: X-9 en NAVIDAD 2026; P100 en VERANO 2027 (para sugerir la campaña por los códigos).
+    await campanaRegistrosRef.doc('CAMP-0002').set({ correlativo:'CAMP-0002', campana:'Verano 2027', estado:'ACTIVO', fecha_carga: firebase.firestore.Timestamp.now() });
+    await campanaItemsRef.add({ correlativo:'CAMP-0001', campana:'Navidad 2026', sku:'X-9', cantidad: 3 });
+    await campanaItemsRef.add({ correlativo:'CAMP-0002', campana:'Verano 2027', sku:'P100', cantidad: 4 });
     await comprasTotalesRef.add({ carga_correlativo:'COM-00001', sku:'X-9', correl_sku:'#1 - X-9', descripcion:'CAJA AZUL', costo_unit: 2.5, cant_validada: 10 });
     await usuariosRef.doc('yolanda@ejemplo.com').set({ email:'yolanda@ejemplo.com', alias:'YOLANDA', permisos:{ merma:true } });
   });
@@ -205,6 +209,27 @@ const png = path.join(__dirname, 'salida', 'sd_foto.png');
   // Campaña y motivo guardados.
   const guard = await page.evaluate(async ()=> ({ t: (await mermaTrasladosRef.doc('TM-00001').get()).data().campana, m: [...(await mermaCajasRef.doc('CM-00001').get()).data().items, ...(await mermaCajasRef.doc('CM-00002').get()).data().items].map(it=> it.sku + ':' + it.motivo).join() }));
   verificar(guard.t === 'NAVIDAD 2026' && /P100:DAÑADO/.test(guard.m) && /X-9:ROTO/.test(guard.m), `Se guardan la campaña (${guard.t}) y el motivo de cada producto (${guard.m})`);
+
+  // Cambiar la campaña desde el detalle: sugiere las campañas según los códigos (reparto y compras).
+  await page.evaluate(()=> setMmSubtab('lista'));
+  await page.waitForFunction(()=> mmLista.some(t=> t.id === 'TM-00001'), null, { timeout: 10000 });
+  await page.evaluate(()=> mmAbrir('TM-00001'));
+  await page.click('[data-mm-det-campana="TM-00001"]');
+  await page.waitForFunction(()=> document.querySelectorAll('[data-mm-camp-elegir]').length >= 2, null, { timeout: 15000 });
+  const sug = await page.evaluate(()=> [...document.querySelectorAll('[data-mm-camp-elegir]')].map(b=> b.innerText.replace(/\s+/g, ' ').trim()));
+  await (await page.$('#mm-camp-modal .rfj-modal-caja')).screenshot({ path: path.join(__dirname, 'salida', 'merma_campana_sugerida.png') });
+  await page.click('[data-mm-camp-elegir="VERANO 2027"]');
+  await page.click('#btn-mm-camp-ok');
+  await page.waitForFunction(async ()=> (await mermaTrasladosRef.doc('TM-00001').get()).data().campana === 'VERANO 2027', null, { timeout: 10000 }).catch(()=>{});
+  const cambiada = await page.evaluate(async ()=> (await mermaTrasladosRef.doc('TM-00001').get()).data().campana);
+  verificar(sug.length === 2 && sug.includes('NAVIDAD 2026 1 de 2 código(s) · reparto y compras') && sug.includes('VERANO 2027 1 de 2 código(s) · reparto') && cambiada === 'VERANO 2027',
+    `✏ Cambiar campaña sugiere por los códigos (${sug.join(' | ')}) y guarda la elegida (${cambiada})`);
+  // Se deja otra vez en NAVIDAD 2026 (la sugerida primero) para el reporte.
+  await page.click('[data-mm-det-campana="TM-00001"]');
+  await page.waitForSelector('[data-mm-camp-elegir="NAVIDAD 2026"]', { timeout: 15000 });
+  await page.click('[data-mm-camp-elegir="NAVIDAD 2026"]'); await page.click('#btn-mm-camp-ok');
+  await page.waitForFunction(()=> $('mm-camp-modal').hidden, null, { timeout: 10000 });
+  await page.evaluate(()=> mmCerrarDetalle());
 
   // Firma y puesto en Usuarios (⑤): el admin dibuja su firma, pone su puesto y se marca como Jefe de almacén.
   await page.evaluate(()=> switchTab('usuarios'));

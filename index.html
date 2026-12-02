@@ -148,6 +148,9 @@
   .mm-rep-aviso{font-size:12.5px; margin:8px 0;} .mm-rep-aviso:empty{display:none;}
   .mm-rep-costos{font-size:12.5px; margin:6px 0;} .mm-rep-costos:empty{display:none;} .mm-rep-tab{width:100%; border-collapse:collapse; margin-top:6px; font-size:12px;} .mm-rep-tab th, .mm-rep-tab td{padding:3px 6px; border-bottom:1px solid var(--line); text-align:left;} .mm-rep-tab .num{text-align:right;}
   #mm-rep-costos-tab{max-height:200px; overflow:auto;}
+  .rfj-modal.mm-camp-modal{z-index:9000;}
+  .mm-camp-op{display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:left; border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:7px 10px; margin-bottom:5px; cursor:pointer; font:inherit;}
+  .mm-camp-op span{font-size:12px; color:var(--ink-soft);} .mm-camp-op.mejor{border-color:#2E9E5B; background:#f1faf4;} .mm-camp-op.sel{outline:2px solid var(--blue); background:var(--blue-bg);}
   .mm-rep-acc{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px;}
   .rf-item-grid{display:grid; grid-template-columns:minmax(240px, 1.2fr) 200px minmax(200px, 2fr); gap:10px; margin-bottom:10px;}
   .rf-cant .rf-stepper input{width:100%;}
@@ -3952,6 +3955,16 @@
     </div>
   </div>
   <input type="file" id="mm-guia-file" accept="application/pdf,.pdf" multiple hidden>
+  <div class="rfj-modal mm-camp-modal" id="mm-camp-modal" hidden>
+    <div class="rfj-modal-caja mm-rep-caja" role="dialog" aria-modal="true" aria-labelledby="mm-camp-tit">
+      <h3 id="mm-camp-tit">🎯 Campaña del traslado</h3>
+      <p class="hint" id="mm-camp-sub" style="text-align:center; margin:0 0 8px;"></p>
+      <div id="mm-camp-sug"></div>
+      <div class="mm-rep-sub">Campaña</div>
+      <input type="text" id="mm-camp-in" class="upper" list="mm-campanas-dl" autocomplete="off" placeholder="Elige o escribe la campaña" style="width:100%; box-sizing:border-box; min-height:40px; font-size:15px;">
+      <div class="mm-rep-acc"><button type="button" class="btn btn-ghost" id="btn-mm-camp-cancelar">Cancelar</button><button type="button" class="btn btn-primary" id="btn-mm-camp-ok">💾 Guardar campaña</button></div>
+    </div>
+  </div>
   <div class="rfj-modal" id="mm-rep-modal" hidden>
     <div class="rfj-modal-caja mm-rep-caja" role="dialog" aria-modal="true" aria-labelledby="mm-rep-tit">
       <h3 id="mm-rep-tit">📄 Reporte de merma para contabilidad</h3>
@@ -21213,7 +21226,7 @@ function mmAbrir(id){
       `<button type="button" class="btn btn-ghost btn-sm" data-mm-det-excel="${esc(t.id)}">⬇ Excel</button>` +
       (mmPuedeEliminar() ? `<button type="button" class="btn btn-ghost btn-sm" data-mm-det-eliminar="${esc(t.id)}" style="color:#8A332A;">🗑 Eliminar</button>` : '') + `</div></div>` +
     `<div class="rf-det-datos"><div><span>Tienda</span><b>🏬 ${esc(t.tienda)}</b></div><div><span>Fecha</span><b>📅 ${esc(mmFechaTxt(t.fecha))}</b></div>` +
-      `<div><span>Campaña</span><b>🎯 ${esc(mmCampanaDe(t))}${dueno || mmVeTodos() ? ` <button type="button" class="btn btn-ghost btn-sm" data-mm-det-campana="${esc(t.id)}" title="Cambiar la campaña de este traslado">✏</button>` : ''}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
+      `<div><span>Campaña</span><b>🎯 ${esc(mmCampanaDe(t))}${dueno || mmVeTodos() ? ` <button type="button" class="btn btn-ghost btn-sm" data-mm-det-campana="${esc(t.id)}" title="Cambiar la campaña de este traslado (sugiere según los códigos)">✏ Cambiar</button>` : ''}</b></div><div><span>Usuario</span><b>👤 ${esc(t.usuario || '')}</b></div>` +
       `<div><span>Bultos (cajas)</span><b class="mm-bultos">${esc(t.cajasLista.length)}</b></div><div><span>Unidades</span><b>${esc(anFmt(t._und))}</b></div>` +
       (t.cerrado_en ? `<div><span>Cerrado</span><b>${esc(t.cerrado_por || '')} · ${esc(rfFechaTxt(t.cerrado_en))}</b></div>` : '') + `</div>` +
     (t.cajasLista.length ? t.cajasLista.map(c=> `<div class="mm-det-caja"><b>📦 ${esc(c.id)}</b> <span class="mm-est ${c.estado === 'ABIERTA' ? 'ABIERTO' : ''}">${c.estado === 'ABIERTA' ? '✏ ABIERTA' : '🔒 CERRADA'}</span> <span class="hint">· ${esc((c.items || []).length)} producto(s) · ${esc(anFmt(c.unidades || 0))} und</span>` +
@@ -21657,15 +21670,54 @@ async function mmEliminar(id){
     mmLista = mmLista.filter(x=> x.id !== id); mmCerrarDetalle(); renderMmLista(); showToast(`Traslado ${id} eliminado.`, 'ok');
   }catch(err){ console.error(err); showToast('No se pudo eliminar: ' + err.message, 'err'); }
 }
-async function mmCambiarCampana(t){
-  const v = prompt(`Campaña del traslado ${t.id} (${mmFechaTxt(t.fecha)} · ${t.tienda}):`, t.campana || ''); if(v == null) return;
-  const campana = mmNormCampana(v); if(!campana){ showToast('Escribe la campaña.', 'err'); return; }
+// Cambiar la campaña del traslado: ventana con la lista de campañas y, arriba, las sugeridas según los códigos
+// de sus cajas (campañas cuyo reparto o compras tienen esos códigos, de más a menos coincidencias).
+let mmCampT = null;
+function mmCambiarCampana(t){
+  mmCampT = t; $('mm-camp-tit').textContent = `🎯 Campaña de ${t.id}`; $('mm-camp-sub').textContent = `${mmFechaTxt(t.fecha)} · ${t.tienda} · ahora: ${mmCampanaDe(t)}`;
+  $('mm-camp-in').value = t.campana || ''; $('mm-camp-sug').innerHTML = '<p class="hint">⏳ Buscando campañas con estos códigos…</p>';
+  mmLlenarCampanas(); $('mm-camp-modal').hidden = false; $('mm-camp-in').focus();
+  mmSugerirCampanas(t).then(L=>{
+    if(mmCampT !== t) return;
+    const n = mmSkusDe(t).length;
+    $('mm-camp-sug').innerHTML = L.length ? `<div class="mm-rep-sub">Sugeridas por los ${esc(n)} código(s) del traslado</div>` + L.slice(0, 6).map((x, i)=> `<button type="button" class="mm-camp-op${i === 0 ? ' mejor' : ''}" data-mm-camp-elegir="${esc(x.nombre)}"><b>${esc(x.nombre)}</b><span>${esc(x.n)} de ${esc(n)} código(s)${x.fuentes.size ? ' · ' + esc([...x.fuentes].join(' y ')) : ''}</span></button>`).join('')
+      : `<p class="hint">Ninguna campaña cargada tiene estos códigos en su reparto ni en sus compras. Elige o escribe la campaña abajo.</p>`;
+  }, err=>{ console.error(err); $('mm-camp-sug').innerHTML = `<p class="hint">⚠ No se pudieron buscar sugerencias: ${esc(err.message)}</p>`; });
+}
+const mmSkusDe = t=> [...new Set(t.cajasLista.flatMap(c=> (c.items || []).map(it=> String(it.sku || '').trim().toUpperCase())).filter(Boolean))];
+async function mmSugerirCampanas(t){
+  const skus = mmSkusDe(t); if(!skus.length) return [];
+  const cab = await esperarRegistrosCampana().catch(()=> []), nombre = new Map(cab.filter(c=> c.estado !== 'ANULADO').map(c=> [c.correlativo, { n: mmNormCampana(c.campana || c.nombre), f: c.fecha_carga && c.fecha_carga.seconds || 0 }]));
+  const porCamp = new Map(), sumar = (corr, nomItem, sku, fuente)=>{ const c = nombre.get(corr); if(!c && nombre.size) return; const nom = c ? c.n : mmNormCampana(nomItem || corr); if(!nom) return;
+    const x = porCamp.get(nom) || { nombre: nom, skus: new Set(), fuentes: new Set(), f: c ? c.f : 0 }; x.skus.add(sku); x.fuentes.add(fuente); porCamp.set(nom, x); };
+  for(let i = 0; i < skus.length; i += 10){
+    const parte = skus.slice(i, i + 10);
+    const [rep, tot] = await Promise.all([campanaItemsRef.where('sku', 'in', parte).limit(2000).get(), comprasTotalesRef.where('sku', 'in', parte).get()]);
+    rep.docs.forEach(d=>{ const r = d.data(); sumar(r.correlativo, r.campana, String(r.sku || '').toUpperCase(), 'reparto'); });
+    const cargas = [...new Set(tot.docs.map(d=> d.data().carga_correlativo))];
+    for(let j = 0; j < cargas.length; j += 10){ (await comprasCargasRef.where(firebase.firestore.FieldPath.documentId(), 'in', cargas.slice(j, j + 10)).get()).docs.forEach(d=>{
+      const c = d.data(); if(c.estado !== 'ACTIVO') return; tot.docs.map(x=> x.data()).filter(x=> x.carga_correlativo === d.id).forEach(x=> (c.campanas || []).forEach(corr=> sumar(corr, '', String(x.sku || '').toUpperCase(), 'compras'))); }); }
+  }
+  return [...porCamp.values()].map(x=> Object.assign(x, { n: x.skus.size })).sort((a, b)=> b.n - a.n || b.f - a.f || a.nombre.localeCompare(b.nombre, 'es'));
+}
+async function mmGuardarCampana(){
+  const t = mmCampT; if(!t) return;
+  const campana = mmNormCampana($('mm-camp-in').value); if(!campana){ showToast('Elige o escribe la campaña.', 'err'); $('mm-camp-in').focus(); return; }
+  const btn = $('btn-mm-camp-ok'); btn.disabled = true;
   try{
     await mermaTrasladosRef.doc(t.id).update({ campana, actualizado_en: new Date().toISOString() });
     await logAccion('merma_campana', { detalle: `${t.id}: campaña ${t.campana || '(sin campaña)'} → ${campana}` });
-    t.campana = campana; t._txt = t._txt + ' ' + normalizarTexto(campana); mmAbrir(t.id); renderMmLista(); showToast(`Campaña de ${t.id}: ${campana}.`, 'ok');
+    t.campana = campana; t._txt = t._txt + ' ' + normalizarTexto(campana); $('mm-camp-modal').hidden = true; mmCampT = null;
+    mmAbrir(t.id); renderMmLista(); showToast(`Campaña de ${t.id}: ${campana}.`, 'ok');
   }catch(err){ console.error(err); showToast('No se pudo cambiar la campaña: ' + err.message, 'err'); }
+  finally{ btn.disabled = false; }
 }
+$('mm-camp-modal').addEventListener('click', e=>{
+  if(e.target.id === 'mm-camp-modal' || e.target.closest('#btn-mm-camp-cancelar')){ $('mm-camp-modal').hidden = true; mmCampT = null; return; }
+  const op = e.target.closest('[data-mm-camp-elegir]'); if(op){ $('mm-camp-in').value = op.dataset.mmCampElegir; document.querySelectorAll('[data-mm-camp-elegir]').forEach(b=> b.classList.toggle('sel', b === op)); return; }
+  if(e.target.closest('#btn-mm-camp-ok')) mmGuardarCampana();
+});
+$('mm-camp-in').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); mmGuardarCampana(); } });
 async function mmReabrir(id){
   const t = mmLista.find(x=> x.id === id); if(!t) return;
   if(!confirm(`¿Reabrir ${id} para agregar o corregir cajas? Al terminar, vuelve a cerrarlo.`)) return;
