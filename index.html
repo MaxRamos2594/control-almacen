@@ -4510,8 +4510,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v299';
-const APP_UPDATED = '03/12/2026 16:00';
+const APP_VERSION = 'v300';
+const APP_UPDATED = '29/12/2026 10:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -17943,7 +17943,9 @@ function setupCollapsiblePanels(){
     if(h3.querySelector('.collapse-toggle')) return;
     const panel = h3.parentElement;
     // Paneles cuyo título cambia (p. ej. el editor de Usuarios) no se pliegan: sin botón, quedarían cerrados.
-    if(panel.classList.contains('sin-plegar')){ panel.classList.remove('collapsed'); return; }
+    // Tampoco los del Registro fotográfico en pantalla completa (Layout, Registros, Reportes, Nuevo, Ajustes):
+    // ahí el título está oculto y, plegados (en celular arrancaban así), la pantalla quedaba en blanco.
+    if(panel.matches('.sin-plegar, .rfl-panel, .rf-flot-sec')){ panel.classList.remove('collapsed'); return; }
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'collapse-toggle';
     btn.title = 'Ocultar/mostrar sección';
