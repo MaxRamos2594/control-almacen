@@ -152,6 +152,7 @@
   .mm-camp-op{display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:left; border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:7px 10px; margin-bottom:5px; cursor:pointer; font:inherit;}
   .mm-camp-op span{font-size:12px; color:var(--ink-soft);} .mm-camp-op.mejor{border-color:#2E9E5B; background:#f1faf4;} .mm-camp-op.sel{outline:2px solid var(--blue); background:var(--blue-bg);}
   .mm-rep-acc{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px;}
+  .rf-mod{color:#8a5a00; font-weight:700;} .rf-lista-msg:empty{display:none;} .rf-lista-msg{flex-basis:100%; margin:4px 0 0;}
   .rf-item-grid{display:grid; grid-template-columns:minmax(240px, 1.2fr) 200px minmax(200px, 2fr); gap:10px; margin-bottom:10px;}
   .rf-cant .rf-stepper input{width:100%;}
   @media (max-width:1100px){ .rf-item-grid{grid-template-columns:210px 1fr;} .rf-item-grid .rf-sku-box{grid-column:1 / -1;} }
@@ -3650,7 +3651,10 @@
         <select id="rf-tienda-f" title="Tienda"></select><select id="rf-usuario-f" title="Usuario"></select>
         <input type="search" id="rf-q" placeholder="Buscar por correlativo, posición, participante, SKU, descripción o usuario…" autocomplete="off">
         <label>Desde <input type="date" id="rf-desde"></label><label>Hasta <input type="date" id="rf-hasta"></label>
+        <label title="Fecha de la última modificación (reapertura, cantidades, posición o fusión)">✏ Modif. desde <input type="date" id="rf-mod-desde"></label><label>hasta <input type="date" id="rf-mod-hasta"></label>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-rf-recargar">↻ Actualizar</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-rf-lista-pdf" title="PDF de los registros filtrados, con sus fotos">📄 PDF con fotos</button>
+        <span class="msg rf-lista-msg" id="rf-lista-msg"></span>
       </div>
     </div>
     <div class="panel" style="margin-bottom:12px;">
@@ -4510,8 +4514,8 @@ const $ = (id) => document.getElementById(id);
 function esc(v){
   return String(v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-const APP_VERSION = 'v300';
-const APP_UPDATED = '29/12/2026 10:00';
+const APP_VERSION = 'v301';
+const APP_UPDATED = '29/12/2026 16:00';
 function pintarVersionesEnPantalla(){
   const el = document.getElementById('footer-version-label');
   if(el) el.textContent = `Versión ${APP_VERSION} · Subida: ${APP_UPDATED}`;
@@ -18510,10 +18514,10 @@ function rfDibujarFoto(doc, img, x, y, maxW, maxH){
   const k = Math.min(maxW / img.w, maxH / img.h), w = img.w * k, h = img.h * k;
   doc.addImage(img.data, 'JPEG', x + (maxW - w) / 2, y + (maxH - h) / 2, w, h);
 }
-async function rfExportarPdf(lista){
+async function rfExportarPdf(lista, msgId = 'rf-exp-msg'){
   if(!lista.length){ showToast('No hay registros para exportar con estos filtros.', 'err'); return; }
   if(lista.length > 40 && !confirm(`Vas a exportar ${lista.length} registros con todas sus fotos. Puede tardar unos minutos. ¿Continuar?`)) return;
-  const proc = relojProceso('rf-exp-msg');
+  const proc = relojProceso(msgId);
   try{
     const doc = new jspdf.jsPDF({ unit:'pt', format:'a4' }), W = doc.internal.pageSize.getWidth();
     const total = lista.reduce((s, r)=> s + rfFotosRegistro(r).length, 0); let n = 0;
@@ -18529,6 +18533,7 @@ async function rfExportarPdf(lista){
       doc.setTextColor(30); doc.setFontSize(10);
       const datos = [['Participante', r.participante || ''], ['Fecha de creación', rfFechaTxt(r.fecha_creacion)], ['Correlativo', r.id], ['Posición', r.posicion || ''], ['Estado', rfEstadoReg(r)], ['Generado por', r.usuario || ''],
         ['Confirmado por', r.confirmado_por ? `${r.confirmado_por} · ${rfFechaTxt(r.confirmado_en)}` : '—'],
+        ['Modificado por', (m=> m ? `${m.por || ''} · ${rfFechaTxt(m.en)}` : '—')(rfUltimaMod(r))],
         ['Apto para ajuste', rfAptoTxt(r) + (r.apto_ajuste_por ? ` (${r.apto_ajuste_por})` : '')],
         ['Productos', r.ubicacion_vacia ? 'Ubicación vacía (sin productos)' : `${(r.items || []).length} · ${anFmt(r.unidades || 0)} unidad(es)`]];
       datos.forEach(([k, v], i)=>{ doc.setFont('helvetica', 'bold'); doc.text(k + ':', 32, 80 + i * 16); doc.setFont('helvetica', 'normal'); doc.text(String(v), 130, 80 + i * 16); });
@@ -18565,9 +18570,9 @@ async function rfExportarPdf(lista){
     const np = doc.internal.getNumberOfPages();
     for(let p = 1; p <= np; p++){ doc.setPage(p); doc.setFontSize(8); doc.setTextColor(120); doc.text(`Página ${p} de ${np} · Generado ${new Date().toLocaleString('es-PE')} · ${currentUserAlias || ''}`, W / 2, doc.internal.pageSize.getHeight() - 16, { align:'center' }); }
     doc.save(lista.length === 1 ? `${lista[0].id}.pdf` : `registro_fotografico_${new Date().toISOString().slice(0, 10)}.pdf`);
-    proc.fin(); showMsg('rf-exp-msg', 'ok', `PDF listo: ${lista.length} registro(s) con ${total} foto(s).`);
+    proc.fin(); showMsg(msgId, 'ok', `PDF listo: ${lista.length} registro(s) con ${total} foto(s).`);
     logAccion('reg_foto_exportado', {detalle:`PDF con fotos: ${lista.length} registro(s), ${total} foto(s)`});
-  }catch(err){ proc.fin(); console.error(err); showMsg('rf-exp-msg', 'err', 'No se pudo generar el PDF: ' + err.message); }
+  }catch(err){ proc.fin(); console.error(err); showMsg(msgId, 'err', 'No se pudo generar el PDF: ' + err.message); }
 }
 $('btn-rf-pdf').addEventListener('click', ()=> rfExportarPdf(rfFiltradosReporte()));
 
@@ -19822,13 +19827,28 @@ async function rfCargar(forzar){
   else if(rfSel && rfDetAbierto()) rfAbrir(rfSel, !!rfDetGrupo);   // al recargar solo se actualiza el detalle si está abierto
   rfSiReportes();
 }
+// Última modificación de un registro: reabierto y vuelto a confirmar, cantidades editadas o ajustadas, posición
+// cambiada o fusionado. Devuelve { por, en, que } (la más reciente) o null si nunca se modificó.
+function rfUltimaMod(r){
+  const L = [];
+  (r.modificaciones || []).forEach(m=> L.push({ por: m.por, en: m.en, que: 'reabierto y modificado' }));
+  if(r.modificado_en && !(r.modificaciones || []).length) L.push({ por: r.modificado_por, en: r.modificado_en, que: 'reabierto y modificado' });
+  (r.ajustes_admin || []).forEach(a=> L.push({ por: a.por, en: a.en, que: a.origen === 'ajuste desde listado' ? 'ajuste de cantidades' : 'cantidades editadas' }));
+  if(r.posicion_cambiada_en) L.push({ por: r.posicion_cambiada_por, en: r.posicion_cambiada_en, que: 'posición cambiada' });
+  if(r.fusionado_en) L.push({ por: r.fusionado_por, en: r.fusionado_en, que: 'fusionado' });
+  return L.filter(x=> x.en).sort((a, b)=> String(b.en).localeCompare(String(a.en)))[0] || null;
+}
+const rfDiaLocal = iso=>{ const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-CA'); };
 function rfFiltrados(){
   const tk = normalizarTexto($('rf-q').value).split(/\s+/).filter(Boolean), d = $('rf-desde').value, h = $('rf-hasta').value, est = $('rf-estado-f').value;
+  const md = $('rf-mod-desde').value, mh = $('rf-mod-hasta').value;
   const ti = $('rf-tienda-f').value, us = $('rf-usuario-f').value;
   return rfLista.filter(r=>{ const f = (r.fecha_creacion || '').slice(0, 10);
     if(est && rfEstadoReg(r) !== est) return false;
     if(ti && rfTiendaDe(r) !== ti) return false; if(us && (r.usuario_email || '') !== us) return false; if(!rfAptoCumple(r, $('rf-apto-f').value)) return false;
-    if(d && f < d) return false; if(h && f > h) return false; return tk.every(t=> r._txt.includes(t)); });
+    if(d && f < d) return false; if(h && f > h) return false;
+    if(md || mh){ const m = rfUltimaMod(r), fm = m ? rfDiaLocal(m.en) : ''; if(!fm || (md && fm < md) || (mh && fm > mh)) return false; }
+    return tk.every(t=> r._txt.includes(t) || normalizarTexto((rfUltimaMod(r) || {}).por || '').includes(t)); });
 }
 function renderRfLista(){
   const L = rfFiltrados(), tk = normalizarTexto($('rf-q').value).split(/\s+/).filter(Boolean), pags = Math.max(1, Math.ceil(L.length / RF_POR_PAGINA));
@@ -19836,7 +19856,7 @@ function renderRfLista(){
   $('rf-lista').innerHTML = L.length ? L.slice(rfPagina * RF_POR_PAGINA, (rfPagina + 1) * RF_POR_PAGINA).map(r=> `<button type="button" class="rf-fila${r.id === rfSel ? ' sel' : ''}" data-rf-abrir="${esc(r.id)}">` +
       `${r.foto_posicion ? `<img src="${esc(r.foto_posicion.url)}" alt="" loading="lazy">` : '<span class="sin"></span>'}` +
       `<span><span class="t">${cmpMarcar(r.id, tk)}</span> <span class="rf-est ${esc(rfEstadoReg(r))}">${r.modificando ? '✏ EN MODIFICACIÓN' : rfEstadoReg(r) === 'BORRADOR' ? '📝 BORRADOR' : '✔ CONFIRMADO'}</span>${r.ubicacion_vacia ? ' <span class="rf-vacia">📭 VACÍA</span>' : ''}${rfApto(r) ? ` <span class="rf-apto-chip ${rfApto(r) === 'SI' ? 'si' : 'no'}">${rfApto(r) === 'SI' ? '✔ APTO AJUSTE' : '✖ NO APTO'}</span>` : ''}<span class="s"> · ${esc(new Date(r.fecha_creacion).toLocaleString('es-PE', { dateStyle:'short', timeStyle:'short' }))}</span><br>` +
-      `<span class="s">🏬 ${cmpMarcar(r.participante || RF_CD, tk)} · 📍 ${cmpMarcar(r.posicion || '', tk)} · 👤 ${cmpMarcar(r.usuario || '', tk)}</span></span>` +
+      `<span class="s">🏬 ${cmpMarcar(r.participante || RF_CD, tk)} · 📍 ${cmpMarcar(r.posicion || '', tk)} · 👤 ${cmpMarcar(r.usuario || '', tk)}${(m=> m ? ` · <span class="rf-mod" title="Última modificación: ${esc(m.que)}">✏ Modificado por ${cmpMarcar(m.por || '', tk)} · ${esc(rfFechaTxt(m.en))}</span>` : '')(rfUltimaMod(r))}</span></span>` +
       `<span class="n"><b>${esc(anFmt(r.unidades || 0))} und</b>${esc(r.cant_items || 0)} producto(s)</span></button>`).join('')
     : `<div class="hint">${rfLista.length ? 'Nada coincide con la búsqueda.' : 'Aún no hay registros. Créalos en "📸 Nuevo registro".'}</div>`;
   $('rf-pag').innerHTML = L.length ? `<div class="vo-pag"><button type="button" data-rf-pag="-1" ${rfPagina ? '' : 'disabled'}>‹ Anterior</button><span id="rf-pag-txt">${esc(rfPagina * RF_POR_PAGINA + 1)}–${esc(Math.min(L.length, (rfPagina + 1) * RF_POR_PAGINA))} de ${esc(L.length)} · página ${esc(rfPagina + 1)} de ${esc(pags)}</span><button type="button" data-rf-pag="1" ${rfPagina < pags - 1 ? '' : 'disabled'}>Siguiente ›</button></div>` : '';
@@ -19845,7 +19865,8 @@ function renderRfLista(){
 let rfAbrirPendiente = null;
 $('rf-ok').addEventListener('click', e=>{ if(e.target.closest('#btn-rf-ver-ultimo')){ rfAbrirPendiente = rfSel; setRfSubtab('lista'); } });
 $('rf-q').addEventListener('input', ()=>{ rfPagina = 0; renderRfLista(); });
-['rf-estado-f','rf-desde','rf-hasta','rf-tienda-f','rf-usuario-f','rf-apto-f'].forEach(id=> $(id).addEventListener('change', ()=>{ rfPagina = 0; renderRfLista(); }));
+$('btn-rf-lista-pdf').addEventListener('click', ()=> rfExportarPdf(rfFiltrados(), 'rf-lista-msg'));
+['rf-estado-f','rf-desde','rf-hasta','rf-mod-desde','rf-mod-hasta','rf-tienda-f','rf-usuario-f','rf-apto-f'].forEach(id=> $(id).addEventListener('change', ()=>{ rfPagina = 0; renderRfLista(); }));
 $('btn-rf-recargar').addEventListener('click', ()=> rfCargar(true));
 $('rf-pag').addEventListener('click', e=>{ const b = e.target.closest('[data-rf-pag]'); if(b && !b.disabled){ rfPagina += Number(b.dataset.rfPag); renderRfLista(); } });
 $('rf-lista').addEventListener('click', e=>{ const b = e.target.closest('[data-rf-abrir]'); if(b) rfAbrir(b.dataset.rfAbrir); });
